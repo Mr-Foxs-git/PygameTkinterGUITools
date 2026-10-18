@@ -113,6 +113,7 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | Health as a row of hearts (Zelda style) | [`hearts_example.py`](examples/hearts_example.py) |
 | Game-screen text and bars: outlined text, bars that go red, health bars over enemies, a fading pause menu, high contrast | [`hud_example.py`](examples/hud_example.py) |
 | Change how everything looks (themes, images) | [`style_example.py`](examples/style_example.py) |
+| Use a font file that comes with my game, bold / italic / underlined text | [`font_example.py`](examples/font_example.py) |
 | A pause menu with tabs, used with the keyboard | [`settings_menu_example.py`](examples/settings_menu_example.py) |
 | Change the mouse pointer (crosshair, hand over buttons, your own picture) | [`cursor_example.py`](examples/cursor_example.py) |
 | Sounds on key presses (pressed vs held keys) | [`keyboard_sound_example.py`](examples/keyboard_sound_example.py) |
@@ -158,7 +159,8 @@ GUI widgets use tkinter option names:
 | `bg` | background colour |
 | `hover_bg` | button colour when the mouse is over it |
 | `command` | function to run (Button). `on_enter` for TextBox |
-| `font_name`, `font_size` | the font |
+| `font_name`, `font_size` | the font: an installed font (`"Arial"`), a font file (`"assets/fonts/my.ttf"`) or an `add_font()` name |
+| `font_style` | `"bold"`, `"italic"`, `"underline"`, `"overstrike"` or a mix like `"bold italic"` |
 | `border_color`, `border_width` | the border (`border_colour` also works) |
 | `center=True` | (x, y) is the centre instead of the top-left |
 
@@ -599,6 +601,18 @@ With `edit_mode="spreadsheet"`: click a cell and just type (it replaces the
 text), double-click / Enter / F2 edits the old text, Enter saves and moves down, Tab moves
 right, arrow keys move around, Delete empties the cell.
 
+Long text in a cell ends in "...". Columns with no width set grow to fit
+their contents, up to 300 pixels:
+```python
+items.column("Notes", max_width=500)       # let this column grow to 500 pixels
+items.column("Notes", max_width="fit")     # ...or as wide as it needs (no limit)
+Table(root, columns=cols, max_width="fit") # every column fits its contents
+items.autofit()                            # fit every column once (e.g. after load())
+Table(root, columns=cols, cell_tooltips=True)      # rest the mouse on "..." to read it all
+Table(root, columns=cols, resizable_columns=True)  # drag a heading's edge; double-click it to fit
+```
+(The resize pointer over a column edge needs `Cursor.update(tick)`.)
+
 ### Particles
 ```python
 Particles.explosion(pos)     Particles.sparks(pos)     Particles.dust(pos)
@@ -707,6 +721,9 @@ sound_tab = settings.new_tab("Sound")                       # a Frame to add() t
 ```
 Draw a Combobox after the widgets below it, so its open list is on top
 (inside a Frame or Notebook this is done for you).
+A long value ends in "..." in the box. The open list widens to fit the longest
+choice and stays inside the window (`list_width="fit"`, the default); use
+`list_width="box"` to keep it the box's width, or a number of pixels.
 
 ### Typing text out (like Pokemon dialogue)
 ```python
@@ -769,6 +786,41 @@ Options you give a widget always beat the Style. Use your own pictures with
 `image=` (Button, Label, Checkbutton, Radiobutton), `handle_image=` (Scale)
 and `bar_image=` / `trough_image=` (Progressbar).
 
+### Fonts
+```python
+# A font FILE kept with your game works on every computer
+title = Label(20, 20, "Dungeon Run", font_name="assets/fonts/PressStart2P.ttf", font_size=32)
+
+# Give a font file a short name once, then use it anywhere
+add_font("pixel", "assets/fonts/PressStart2P.ttf")
+score = Label(20, 80, "Score: 0", font_name="pixel")
+Style().configure(".", font_name="pixel")         # every widget in the game
+
+# Bold, italic, underline (or a mix)
+warning = Label(20, 140, "Low health!", font_style="bold")
+hint = Label(20, 180, "Press Space", font_style="italic underline")
+draw_text(screen, "Paused", 400, 300, font_size=48, font_style="bold", center=True)
+
+print(list_fonts())       # the fonts installed on THIS computer
+```
+- `font_name` can be `None` (pygame's default font), an installed font like
+  `"Arial"`, a file ending in `.ttf`, `.otf`, `.ttc` or `.fon`, or a name from
+  `add_font()`.
+- A file path is looked for from the current folder, then from your game's
+  folder, so it still works when Visual Studio starts the game somewhere else.
+- **Installed fonts are different on every computer.** If a font isn't on the
+  computer (or a file is missing or broken), the default font is used and a
+  warning is printed once in the console. It never crashes. To be sure your
+  game looks the same everywhere, put the font file in your game folder.
+- `font_style` works on every widget (and in `Style().configure()`), on
+  `draw_text()`, `FloatingText` and `Tooltip`, and as `Popup(title_font_style=...)`.
+- pygame's default font is already quite bold, so `"bold"` shows best on other
+  fonts. Files with only one style (like most pixel fonts) are made bold or
+  italic by pygame.
+- Only share font files that allow it: fonts with the SIL Open Font License
+  (most fonts on Google Fonts) are free to put in your game. Fonts that come
+  with Windows usually aren't.
+
 ### Keyboard and controller control (FocusGroup)
 ```python
 menu_focus = FocusGroup(play_button, volume_slider, music_check, keys="arrows")
@@ -781,6 +833,14 @@ if not menu_focus.handle_event(event):   # True means the menu used the key
 It does nothing until `active` is True, and only uses the keys you choose
 (`"arrows"`, `"tab"`, `"wasd"`), so it won't fight with your game controls.
 `menu_focus.use_joystick(pad, "dpad", "A")` lets a controller use it too.
+
+Forms (like a login screen) use `keys="tab"`:
+```python
+login_focus = FocusGroup(name_box, password_box, login_button, keys="tab", active=True)
+```
+Tab / Shift+Tab always move on, even out of a TextBox, and moving onto a
+TextBox starts typing in it. Clicking a widget in the group moves the
+highlight to it (in every mode).
 
 ### Pressed or held? (KeyboardInput / MouseInput)
 ```python
@@ -1006,6 +1066,11 @@ often trip students up. Everything here is deliberate.
 | Your own picture as the pointer | different on every computer (`"@file.xbm"` on Linux, `.cur` files on Windows), no PNG | `Cursor.add("aim", "crosshair.png", hotspot="center")` works everywhere | one way that works on every computer |
 | `cursor` on a disabled widget | still shows (e.g. a hand over a greyed-out button) | disabled widgets show the normal pointer | a hand says "click me", which is wrong when it can't be clicked |
 | A wrong cursor name | `TclError: bad cursor spec` | a `ValueError` that lists every name | typos are easy to fix |
+| Long text in a Combobox / Table | cut off at the edge with no sign anything is missing; a ttk.Combobox's open list is always the box's width, so long choices are cut too | ends in "..."; the Combobox list widens to fit (`list_width`); Table `cell_tooltips=True` shows the whole text | students can see that there is more, and read it |
+| Table column widths | `Treeview` columns are a fixed width until you set one | they grow to fit their contents (up to `max_width`, 300 by default, or `"fit"`), and `autofit()` fits them once | tables look right without measuring text by hand |
+| Font files | can't load a `.ttf` directly - the font must be installed on the computer | `font_name="assets/fonts/my.ttf"`, or `add_font("pixel", "assets/fonts/my.ttf")` then `font_name="pixel"` | games are copied between computers, and school computers have different fonts |
+| A font that isn't installed | silently swaps in another font | the same swap, but a warning (once) says which font and how to fix it | students can't see why their font "doesn't work" |
+| Bold / italic / underline | packed into a tuple with the name and size: `font=("Arial", 12, "bold italic")` | its own option next to `font_name` and `font_size`: `font_style="bold italic"` | easier to read, and `config(font_style="bold")` changes only the style |
 | Going back to idle after an attack | (pygame) check every frame whether the animation has ended | `play_once("attack", then="idle")`, `on_finish=`, `animator.busy` | less code in `update()` |
 
 **Things tkinter has that this library doesn't (yet):** multi-line text
@@ -1130,11 +1195,43 @@ Everything here is **added** - code written for v1.0 still works the same.
   `Cursor.set()` and `Cursor.attach()` made in a scene when it ends. New pictures
   `crosshair.png`, `crosshair_red.png` and `hand.png`, new example
   `cursor_example.py`, new test `test_cursor.py`. Nothing changes until you use it.
+- Long text: a Combobox value or Table cell that is too long now ends in "..."
+  instead of spilling out of the box or being cut with no sign. A Combobox's
+  open list widens to fit its longest choice and stays inside the window
+  (new `list_width=`: `"fit"` default, `"box"` for the old width, or pixels);
+  lists whose choices fit look exactly as before.
+- `Table(max_width=300, resizable_columns=False, cell_tooltips=False)`,
+  `table.column(..., max_width=...)` and `table.autofit()`. Columns still stop
+  at 300 pixels unless you change `max_width`. Table column widths are now
+  remembered between frames (re-measured when rows, settings or the font change),
+  so big tables draw faster.
+- `FocusGroup(keys="tab")`: Tab / Shift+Tab now move out of a TextBox that is
+  being typed in, and moving onto a TextBox starts typing in it (in arrows /
+  wasd mode a TextBox still gets every key, so it can be typed in). Moving the
+  highlight away from a TextBox stops its typing. Clicking a widget in an active
+  FocusGroup moves the highlight to it (the widget still gets the click).
+  `form_example.py` now uses a Tab FocusGroup; `listbox_combobox_example.py` and
+  `scrolled_table_menu_example.py` show long text. New test
+  `test_long_text_and_tab_focus.py`.
+- Fonts: `font_name` can now be a font file (`"assets/fonts/my.ttf"`), found
+  from the current folder or the game's folder. New `add_font(name, filename)`
+  and `list_fonts()`. New `font_style` option (`"bold"`, `"italic"`,
+  `"underline"`, `"overstrike"`) on every widget with a font (the last keyword,
+  default `None` = plain), `draw_text()`, `FloatingText` and `Tooltip`, plus
+  `Popup(title_font_style=...)`; `get_font()` takes `font_style` as a third
+  argument. A missing or broken font file, or a font that isn't installed, now
+  prints a warning once and uses the default font (before, a missing font was
+  silently replaced and a font file path was ignored). New font
+  `examples/assets/fonts/PressStart2P.ttf` (SIL Open Font License, see `OFL.txt`
+  next to it), new example `font_example.py`, new test `test_fonts.py`.
 
 ## Example art
 
 The images and map in `examples/assets/` were drawn for this library and can
-be used freely in student games.
+be used freely in student games. The font `examples/assets/fonts/PressStart2P.ttf`
+(by The Press Start 2P Project Authors) is free under the SIL Open Font License
+(`examples/assets/fonts/OFL.txt`): it can be shared with a game, as long as the
+licence file goes with it.
 
 ## Testing
 

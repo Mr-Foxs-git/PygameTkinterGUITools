@@ -61,6 +61,8 @@
     <Compile Include="examples\particles_example.py" />
     <Compile Include="examples\floating_text_example.py" />
     <Compile Include="tests\test_floating_text.py" />
+    <Compile Include="examples\font_example.py" />
+    <Compile Include="tests\test_fonts.py" />
     <Compile Include="examples\spawner_example.py" />
     <Compile Include="tests\test_spawner.py" />
     <Compile Include="examples\chain_example.py" />
@@ -95,6 +97,7 @@
     <Folder Include="tests\" />
     <Folder Include="examples\assets\" />
     <Folder Include="examples\assets\sounds\" />
+    <Folder Include="examples\assets\fonts\" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="CLAUDE.md" />
@@ -114,6 +117,8 @@
     <Content Include="examples\assets\crosshair.png" />
     <Content Include="examples\assets\crosshair_red.png" />
     <Content Include="examples\assets\hand.png" />
+    <Content Include="examples\assets\fonts\PressStart2P.ttf" />
+    <Content Include="examples\assets\fonts\OFL.txt" />
     <Content Include="examples\assets\portrait_wizard.png" />
     <Content Include="examples\assets\portrait_shopkeeper.png" />
     <Content Include="examples\assets\shop_talk.json" />

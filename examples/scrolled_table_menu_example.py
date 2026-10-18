@@ -7,6 +7,9 @@ Shows:
   * Table: sortable columns (click a heading), EDITABLE cells (double-click a
     Damage or Price cell, type, press Enter / Tab / Escape), and a TREE view
     (click the arrows to open and close worlds).
+    Long names end in "..." - rest the mouse on one to read it all
+    (cell_tooltips=True), and drag the line between two headings to change
+    a column's width (resizable_columns=True; double-click the line to fit).
   * ScrolledFrame: a long list of level buttons that scrolls.
 F2 = layout debug view (it's a menu shortcut - see View).
 """
@@ -26,7 +29,8 @@ FPS = 60
 ITEMS = [["Wooden sword", "weapon", 3, 10], ["Iron sword", "weapon", 7, 45],
          ["Oak shield", "shield", 0, 30], ["Red potion", "potion", 0, 15],
          ["Fire staff", "weapon", 12, 120], ["Leather cap", "armour", 0, 20],
-         ["Steel helm", "armour", 0, 75], ["Bow", "weapon", 5, 35], ["Blue potion", "potion", 0, 40]]
+         ["Steel helm", "armour", 0, 75], ["Bow", "weapon", 5, 35], ["Blue potion", "potion", 0, 40],
+         ["Legendary flaming sword of the north", "weapon", 20, 500]]
 
 
 def say(words):
@@ -104,7 +108,9 @@ def init_pygame():
     Label(root, text="Items (click a heading to sort, double-click to edit)").grid(
         row=0, column=0, sticky="w", pady=(10, 4))
     items = Table(root, columns=["Item", "Type", "Damage", "Price"], rows=9,
-                  editable=["Item", "Damage", "Price"], on_edit=item_edited)
+                  editable=["Item", "Damage", "Price"], on_edit=item_edited,
+                  cell_tooltips=True, resizable_columns=True)
+    items.column("Item", max_width=160)     # longer names end in "..." 
     items.column("Damage", anchor="e", type=int, width=90)
     items.column("Price", anchor="e", type=int, width=80,
                  check=lambda text: int(text) >= 0)       # no negative prices

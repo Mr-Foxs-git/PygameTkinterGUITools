@@ -1276,6 +1276,75 @@ def _(s):
     g.Cursor.reset()
 
 
+@shot("long_text", 640, 330)
+def _(s):
+    # Combobox: a long value ends in "...", and the open list fits its longest choice
+    note(s, "Combobox: long text ends in ...", 20, 10, 16)
+    cb = g.Combobox(20, 40, 200, values=["Knight", "Sir Reginald the Unbelievably Brave",
+                                         "Wizard"])
+    cb.current(1)
+    cb.draw(s)
+    open_cb = g.Combobox(20, 120, 200, values=["Knight", "Sir Reginald the Unbelievably Brave",
+                                               "Wizard"])
+    open_cb.is_open = True
+    open_cb.highlight = 1
+    open_cb.draw(s)
+    note(s, 'list_width="fit": the list fits', 20, 270, 15, colour=(255, 220, 0))
+
+    # Table: cut-off cells end in "...", and cell_tooltips shows all of the text
+    note(s, "Table: cell_tooltips=True", 330, 10, 16)
+    t = g.Table(330, 40, columns=["Item", "Price"], rows=4, cell_tooltips=True)
+    t.column("Item", max_width=170)
+    t.column("Price", anchor="e")
+    for row in [["Iron sword", 45], ["Legendary flaming sword of the north", 500],
+                ["Red potion", 15]]:
+        t.insert(row)
+    r, widths, xs = t._table_layout()
+    mouse_pos[0] = (xs[0] + 60, r.y + 2 + t._row_height() * 2 + 10)
+    t.draw(s)
+    t._tip = (t._tip[0], t._tip[1], -10000)       # pretend the mouse rested there
+    t.draw(s)
+    mouse_pos[0] = (-100, -100)
+    note(s, "rest the mouse on ... to read it all", 330, 270, 15, colour=(255, 220, 0))
+
+
+@shot("tab_form", 460, 260)
+def _(s):
+    name = g.TextBox(20, 20, max_chars=12, label="Name:", text="Sam")
+    password = g.TextBox(20, 80, max_chars=12, label="Password:", show="*", text="dragon")
+    login = g.Button(20, 150, 140, 44, "Log in")
+    for widget in (name, password, login):
+        widget.draw(s)
+    focus = g.FocusGroup(name, password, login, keys="tab", active=True)
+    focus.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_TAB, mod=0, unicode="\t"))
+    for widget in (name, password, login):
+        widget.draw(s)
+    note(s, "Tab / Shift+Tab", 300, 60, 16)
+    arrow(s, (300, 90), (260, 100))
+    note(s, 'FocusGroup(..., keys="tab")', 20, 220, 15, colour=(255, 220, 0))
+
+
+@shot("fonts", 660, 330)
+def _(s):
+    g.add_font("pixel", asset("fonts/PressStart2P.ttf"))
+    note(s, 'font_name="pixel"  (a .ttf file in the game folder)', 20, 14, 15)
+    g.Label(20, 44, "GAME OVER", font_name="pixel", font_size=32, fg=(255, 220, 0),
+            outline=2).draw(s)
+    note(s, "font_name=None  (pygame's default)", 20, 104, 15)
+    g.Label(20, 132, "Score: 120").draw(s)
+    note(s, 'font_name="Arial"  (installed)', 330, 104, 15)
+    g.Label(330, 132, "Score: 120", font_name="Arial").draw(s)
+    note(s, "font_style=", 20, 184, 15)
+    x = 20
+    for style in ("bold", "italic", "underline", "bold italic"):
+        label = g.Label(x, 212, style, font_name="Arial", font_size=28, font_style=style)
+        label.draw(s)
+        x += label.width + 30
+    note(s, 'font_name="pixel", font_style="underline"', 20, 262, 15)
+    g.Label(20, 290, "Press Space", font_name="pixel", font_size=16,
+            font_style="underline").draw(s)
+
+
 print()
 print(f"Made {len(made)} pictures in {OUT}")
 if failed:

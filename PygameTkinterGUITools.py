@@ -36,7 +36,10 @@ your game loop:
 
 Option names follow tkinter:
     text, fg (text colour), bg (background colour), command (function to run),
-    font_name, font_size, border_color, border_width
+    font_name, font_size, font_style, border_color, border_width
+Fonts: font_name can be an installed font ("Arial"), a font file in your
+game folder ("assets/fonts/pixel.ttf") or a name from add_font().
+font_style can be "bold", "italic", "underline" or a mix ("bold italic").
 Colour options use the US spelling "color" but "colour" also works,
 e.g. border_color= or border_colour=.
 Options you leave out come from the Style (see the Style class).
@@ -54,18 +57,145 @@ BLACK = (0, 0, 0)
 
 _font_cache = {}
 _image_cache = {}
+_fit_cache = {}
+_font_files = {}        # short names given to font files with add_font()
+
+# A font_name ending in one of these is a font FILE, not an installed font
+FONT_FILE_TYPES = (".ttf", ".otf", ".ttc", ".fon")
 
 
-def get_font(font_name=None, font_size=24):
+def add_font(name, filename):
+    """
+    Give a font file a short name, so you can use it anywhere.
+
+        add_font("pixel", "assets/fonts/PressStart2P.ttf")
+        Label(20, 20, "Score: 0", font_name="pixel")
+        Style().configure(".", font_name="pixel")      # every widget
+
+    A font file in your game folder works on every computer, even ones
+    that don't have the font installed (like school computers).
+    """
+    _font_files[name.lower()] = filename
+    if _find_font_file(filename) is None:
+        _warn_once(f"Font file '{filename}' not found - add_font('{name}', ...) "
+                   f"will use the default font. Check the spelling and that the "
+                   f"file is in your game folder.")
+
+
+def list_fonts():
+    """
+    Return the names of the fonts installed on THIS computer, e.g.
+    print(list_fonts()). Another computer may have different fonts, so
+    for a game you share, put a font file in your game folder instead.
+    """
+    if not pg.font.get_init():
+        pg.font.init()
+    return sorted(pg.font.get_fonts())
+
+
+def _find_font_file(filename):
+    """
+    Find a font file: first from the current folder, then from the
+    game's own folder. The second try means it still works when Visual
+    Studio or IDLE starts the game from a different folder.
+    Returns the path, or None if the file isn't in either place.
+    """
+    import os
+    if os.path.isfile(filename):
+        return filename
+    in_game_folder = os.path.join(game_folder(), filename)
+    if os.path.isfile(in_game_folder):
+        return in_game_folder
+    return None
+
+
+def _style_words(font_style):
+    """
+    "bold italic" -> ("bold", "italic"). The words are the same as
+    tkinter's: bold, italic, underline, overstrike (a line through the
+    text). "normal" and None mean plain text.
+    """
+    if not font_style:
+        return ()
+    words = []
+    for word in str(font_style).lower().replace(",", " ").split():
+        if word in ("bold", "italic", "underline", "overstrike"):
+            if word not in words:
+                words.append(word)
+        elif word not in ("normal", "roman"):
+            _warn_once(f"font_style '{word}' isn't a style - use bold, italic, "
+                       f"underline or overstrike (e.g. font_style=\"bold italic\").")
+    return tuple(sorted(words))
+
+
+def _make_font(font_name, font_size, words):
+    """Make a new pygame font (get_font() keeps it, so this runs once)."""
+    bold, italic = "bold" in words, "italic" in words
+    if font_name is None:
+        font = pg.font.SysFont(None, font_size, bold, italic)
+    else:
+        name = str(font_name)
+        filename = _font_files.get(name.lower())
+        if filename is None and name.lower().endswith(FONT_FILE_TYPES):
+            filename = name
+        if filename is not None:
+            # A font FILE (e.g. "assets/fonts/pixel.ttf")
+            path = _find_font_file(filename)
+            font = None
+            if path is None:
+                _warn_once(f"Font file '{filename}' not found - using the default "
+                           f"font. Check the spelling and that the file is in your "
+                           f"game folder.")
+            else:
+                try:
+                    font = pg.font.Font(path, font_size)
+                    font.size("A")      # a broken file only fails when it is used
+                except (OSError, pg.error):
+                    font = None
+                    _warn_once(f"Font file '{filename}' couldn't be opened - using "
+                               f"the default font. Is it really a .ttf / .otf file?")
+            if font is None:
+                font = pg.font.SysFont(None, font_size)
+            # A file only has one look, so pygame leans / thickens it itself
+            font.set_bold(bold)
+            font.set_italic(italic)
+        else:
+            # An installed font (e.g. "Arial"). pygame quietly uses its own
+            # font if it isn't on this computer, so say so.
+            if pg.font.match_font(name) is None:
+                _warn_once(f"Font '{name}' isn't installed on this computer - using "
+                           f"the default font. Tip: put the .ttf file in your game "
+                           f"folder and use font_name=\"myfont.ttf\" so it works on "
+                           f"every computer (print(list_fonts()) shows what is "
+                           f"installed).")
+            font = pg.font.SysFont(name, font_size, bold, italic)
+    font.set_underline("underline" in words)
+    if "overstrike" in words and hasattr(font, "set_strikethrough"):
+        font.set_strikethrough(True)        # needs pygame 2.0.2 or newer
+    return font
+
+
+def get_font(font_name=None, font_size=24, font_style=None):
     """
     Return a pygame font. Fonts are made once and then reused,
     because making a new font every frame is slow.
+
+        font_name  - None (pygame's default font), an installed font like
+                     "Arial", a font file like "assets/fonts/pixel.ttf",
+                     or a name given to a file with add_font()
+        font_size  - size in pixels
+        font_style - None, or "bold", "italic", "underline", "overstrike",
+                     or a mix like "bold italic"
+
+    A font that can't be found never crashes the game: it prints a
+    warning (once) and uses the default font instead.
     """
     if not pg.font.get_init():
         pg.font.init()          # works even if pg.init() was forgotten
-    key = (font_name, font_size)
+    words = _style_words(font_style)
+    key = (font_name, font_size) if not words else (font_name, font_size, words)
     if key not in _font_cache:
-        _font_cache[key] = pg.font.SysFont(font_name, font_size)
+        _font_cache[key] = _make_font(font_name, font_size, words)
     return _font_cache[key]
 
 
@@ -85,6 +215,35 @@ def load_image(image, size=None):
     return _image_cache[key]
 
 
+def _fit_text(font, text, width):
+    """
+    Return text cut down to fit in width pixels, ending in "..." if it was cut.
+    (Used by Combobox and Table, so long words never spill out of their box.)
+    Answers are remembered, because measuring text every frame is slow.
+    """
+    text = str(text)
+    key = (id(font), text, width)
+    if key in _fit_cache:
+        return _fit_cache[key]
+    if font.size(text)[0] <= width:
+        fitted = text
+    else:
+        # Take letters off the end until the text and "..." fit.
+        # (A binary search: try half, then a quarter... so long text stays fast)
+        low, high = 0, len(text)
+        while low < high:
+            middle = (low + high + 1) // 2
+            if font.size(text[:middle].rstrip() + "...")[0] <= width:
+                low = middle
+            else:
+                high = middle - 1
+        fitted = text[:low].rstrip() + "..." if font.size("...")[0] <= width else ""
+    if len(_fit_cache) > 5000:          # don't let it grow forever
+        _fit_cache.clear()
+    _fit_cache[key] = fitted
+    return fitted
+
+
 def _pick(*values):
     """Return the first value that is not None (used for color / colour)."""
     for value in values:
@@ -94,7 +253,7 @@ def _pick(*values):
 
 
 def draw_text(screen, text, x, y, fg=WHITE, font_size=24, font_name=None,
-              center=False):
+              center=False, font_style=None):
     """
     Draw text on the screen in one line of code.
 
@@ -104,10 +263,12 @@ def draw_text(screen, text, x, y, fg=WHITE, font_size=24, font_name=None,
         x, y      - position (top-left, or the centre if center=True)
         fg        - text colour, e.g. (255, 255, 255)
         font_size - size of the text (int)
-        font_name - optional font name, e.g. "Arial"
+        font_name - optional font: "Arial", a file like "assets/my.ttf",
+                    or a name from add_font()
         center    - if True, the text is centred on (x, y)
+        font_style - optional "bold", "italic", "underline" or a mix
     """
-    surface = get_font(font_name, font_size).render(str(text), True, fg)
+    surface = get_font(font_name, font_size, font_style).render(str(text), True, fg)
     rect = surface.get_rect()
     if center:
         rect.center = (x, y)
@@ -201,6 +362,7 @@ class BooleanVar(Variable):
 THEMES = {
     "light": {
         ".": {"fg": WHITE, "bg": (60, 60, 60), "font_name": None, "font_size": 24,
+              "font_style": None,
               "border_color": (200, 200, 200), "border_width": 0, "border_radius": 0,
               "accent": (100, 150, 255), "trough_color": (90, 90, 90),
               "focus_color": (255, 200, 0), "select_bg": (100, 150, 255),
@@ -232,7 +394,8 @@ THEMES = {
                  "select_bg": (100, 150, 255), "select_fg": WHITE, "font_size": 22},
         "Notebook": {"bg": (60, 60, 60), "tab_bg": (90, 90, 90), "border_width": 2},
         "Popup": {"fg": BLACK, "bg": (240, 240, 240), "border_color": BLACK,
-                  "border_width": 2, "title_font_size": 24, "title_font_name": None},
+                  "border_width": 2, "title_font_size": 24, "title_font_name": None,
+                  "title_font_style": None},
         "HeartsBar": {"heart_color": (220, 40, 60), "empty_color": (70, 70, 80),
                       "border_color": BLACK, "border_width": 2},
         "Dialogue": {"fg": WHITE, "bg": (30, 30, 45), "name_fg": (255, 210, 80),
@@ -618,7 +781,8 @@ class Widget:
         pass
 
     def _font(self):
-        return get_font(self.cget("font_name"), self.cget("font_size"))
+        return get_font(self.cget("font_name"), self.cget("font_size"),
+                        self.cget("font_style"))
 
     def _text_colour(self):
         return self.cget("disabled_fg") if self.state == "disabled" else self.cget("fg")
@@ -836,7 +1000,10 @@ class Label(Widget):
         fg           - text colour
         bg           - background colour behind the text (None = see-through)
         image        - optional picture (filename or Surface) shown instead of text
-        font_name, font_size
+        font_name    - an installed font ("Arial"), a font file in your game
+                       folder ("assets/fonts/pixel.ttf"), or a name from add_font()
+        font_size    - size in pixels
+        font_style   - "bold", "italic", "underline", or a mix like "bold italic"
         center       - if True, (x, y) is the centre of the label
         style        - a named Style, e.g. "Title.Label"
         outline      - thickness of an outline around the letters (0 = none),
@@ -862,7 +1029,7 @@ class Label(Widget):
                  center=False, visible=True, style=None,
                  outline=0, outline_color=None, outline_colour=None,
                  shadow=False, shadow_offset=(2, 2), shadow_color=None,
-                 shadow_colour=None, justify="left", cursor=None):
+                 shadow_colour=None, justify="left", cursor=None, font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style)
         self.cursor = cursor
         self.text = text
@@ -872,6 +1039,7 @@ class Label(Widget):
         self.image = image
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.outline = outline
         self.outline_color = _pick(outline_color, outline_colour)
         self.shadow = shadow
@@ -905,7 +1073,7 @@ class Label(Widget):
         """
         font = self._font()
         key = (self._get_text(), self.cget("fg"), self.cget("font_name"),
-               self.cget("font_size"), self.outline, self.cget("outline_color"),
+               self.cget("font_size"), self.cget("font_style"), self.outline, self.cget("outline_color"),
                self.shadow, tuple(self.shadow_offset), self.cget("shadow_color"),
                self.justify)
         if key == self._picture_key:
@@ -980,7 +1148,7 @@ class Message(Widget):
         width        - how wide the text can be before it wraps (pixels)
         textvariable - a StringVar to show instead of text
         fg, bg       - text and background colours
-        font_name, font_size
+        font_name, font_size, font_style
         justify      - "left", "center" or "right"
         padding      - space around the text (when there is a bg)
         center       - if True, (x, y) is the centre
@@ -1012,7 +1180,8 @@ class Message(Widget):
                  font_name=None, font_size=None, justify="left", padding=8,
                  line_spacing=4, center=False, visible=True, style=None,
                  type_speed=None, type_sound=None, on_done=None,
-                 skip_keys=(pg.K_SPACE, pg.K_RETURN, pg.K_KP_ENTER), cursor=None):
+                 skip_keys=(pg.K_SPACE, pg.K_RETURN, pg.K_KP_ENTER), cursor=None,
+                 font_style=None):
         super().__init__(x, y, width, 0, center, visible, style)
         self.cursor = cursor
         self.text = text
@@ -1021,6 +1190,7 @@ class Message(Widget):
         self.bg = bg
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.justify = justify
         self.padding = padding
         self.line_spacing = line_spacing
@@ -1176,7 +1346,7 @@ class Button(Widget):
         hover_bg      - button colour when the mouse is over it
         image         - picture for the button (filename or Surface), scaled to fit
         hover_image   - picture when the mouse is over it
-        font_name, font_size
+        font_name, font_size, font_style
         border_color  - border colour (border_colour also works)
         border_width  - border thickness (0 = no border)
         border_radius - roundness of the corners
@@ -1213,7 +1383,7 @@ class Button(Widget):
                  shadow_color=None, shadow_colour=None,
                  center=False, visible=True, state="normal", style=None,
                  active_bg=None, active_image=None, sound=None,
-                 repeatdelay=0, repeatinterval=0, cursor=None):
+                 repeatdelay=0, repeatinterval=0, cursor=None, font_style=None):
         super().__init__(x, y, width or 0, height or 0, center, visible, style, state)
         self.cursor = cursor
         self._given_size = (width, height)     # None = fit the text
@@ -1226,6 +1396,7 @@ class Button(Widget):
         self.hover_image = hover_image
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.border_color = _pick(border_color, border_colour)
         self.border_width = border_width
         self.border_radius = border_radius
@@ -1396,7 +1567,7 @@ class TextBox(Widget):
         fg             - text colour
         bg             - box colour
         border_color   - border colour (border_colour also works)
-        font_name, font_size
+        font_name, font_size, font_style
         padding        - space inside the box around the text
         label          - optional words shown next to the box, e.g. "Name:"
         label_fg       - label colour
@@ -1434,7 +1605,7 @@ class TextBox(Widget):
                  label=None, label_fg=None, label_gap=10, label_position="left",
                  on_enter=None, center=False, visible=True, state="normal", style=None,
                  show=None, placeholder=None, placeholder_fg=None, allowed=None,
-                 on_change=None, cursor=None):
+                 on_change=None, cursor=None, font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style, state=state)
         self.cursor = cursor
         self.on_change = None        # set at the end, so the starting text doesn't run it
@@ -1445,6 +1616,7 @@ class TextBox(Widget):
         self.border_color = _pick(border_color, border_colour)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.padding = padding
         self.label = label
         self.label_fg = label_fg
@@ -1688,7 +1860,7 @@ class Checkbutton(Widget):
         check_color - colour of the tick
         image, selected_image - pictures for the box (unticked / ticked)
         box_size    - size of the box (default: height of the text)
-        font_name, font_size, state, style
+        font_name, font_size, font_style, state, style
 
     Example:
         music_on = BooleanVar(True)
@@ -1703,7 +1875,8 @@ class Checkbutton(Widget):
                  command=None, fg=None, bg=None, box_bg=None,
                  check_color=None, check_colour=None, image=None, selected_image=None,
                  box_size=None, font_name=None, font_size=None,
-                 center=False, visible=True, state="normal", style=None, cursor=None):
+                 center=False, visible=True, state="normal", style=None, cursor=None,
+                 font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style, state=state)
         self.cursor = cursor
         self.text = text
@@ -1720,6 +1893,7 @@ class Checkbutton(Widget):
         self.box_size = box_size
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self._refresh()
 
     def _box(self):
@@ -1894,7 +2068,8 @@ class Scale(Widget):
                  variable=None, resolution=1, command=None, label=None, showvalue=True,
                  fg=None, accent=None, trough_color=None, trough_colour=None,
                  thickness=8, handle_image=None, font_name=None, font_size=None,
-                 center=False, visible=True, state="normal", style=None, cursor=None):
+                 center=False, visible=True, state="normal", style=None, cursor=None,
+                 font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style, state=state)
         self.cursor = cursor
         self.from_ = from_
@@ -1916,6 +2091,7 @@ class Scale(Widget):
         self.handle_image = handle_image
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.dragging = False
         self._refresh()
 
@@ -2061,7 +2237,7 @@ class Spinbox(Widget):
         wrap        - True to go back to the start after the end
         width_chars - width of the box in letters
         command     - function to run when the value changes
-        fg, bg, button_bg, border_color, font_name, font_size, state, style
+        fg, bg, button_bg, border_color, font_name, font_size, font_style, state, style
 
     Example:
         players = IntVar(2)
@@ -2074,7 +2250,8 @@ class Spinbox(Widget):
                  wrap=False, width_chars=4, command=None,
                  fg=None, bg=None, button_bg=None, border_color=None, border_colour=None,
                  font_name=None, font_size=None,
-                 center=False, visible=True, state="normal", style=None, cursor=None):
+                 center=False, visible=True, state="normal", style=None, cursor=None,
+                 font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style, state=state)
         self.cursor = cursor
         self.from_ = from_
@@ -2093,6 +2270,7 @@ class Spinbox(Widget):
         self.border_color = _pick(border_color, border_colour)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self._refresh()
 
     def _refresh(self):
@@ -2201,7 +2379,7 @@ class Listbox(Widget):
         rows      - how many items show at once (tkinter calls this height)
         items     - starting list of items
         command   - function to run when an item is chosen
-        fg, bg, select_fg, select_bg, border_color, font_name, font_size, style
+        fg, bg, select_fg, select_bg, border_color, font_name, font_size, font_style, style
         selectmode - "single" (default): one item at a time.
                      "multiple": each click ticks or unticks an item, so
                      several can be chosen (like tkinter's MULTIPLE)
@@ -2226,7 +2404,7 @@ class Listbox(Widget):
                  fg=None, bg=None, select_fg=None, select_bg=None,
                  border_color=None, border_colour=None, font_name=None, font_size=None,
                  center=False, visible=True, state="normal", style=None,
-                 selectmode="single", cursor=None):
+                 selectmode="single", cursor=None, font_style=None):
         super().__init__(x, y, width, 0, center, visible, style, state)
         self.cursor = cursor
         if selectmode == "browse":
@@ -2247,6 +2425,7 @@ class Listbox(Widget):
         self.border_color = _pick(border_color, border_colour)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.selected = None        # index of the chosen item
         self.scroll = 0             # index of the top item showing
         self._refresh()
@@ -2439,11 +2618,20 @@ class Combobox(Widget):
         textvariable - a StringVar holding the chosen value
         command      - function to run when a choice is made
         max_rows     - most choices shown at once when open
-        fg, bg, select_fg, select_bg, border_color, font_name, font_size, style
+        fg, bg, select_fg, select_bg, border_color, font_name, font_size, font_style, style
         editable     - True: the player can also type. The list only shows
                        the choices that contain what was typed; Enter picks
                        the highlighted one, or keeps the typed words if
                        nothing matches. False (default) = choose only.
+        list_width   - how wide the open list is:
+                       "fit" (default) - wide enough for the longest choice
+                                         (never narrower than the box, and it
+                                         stays inside the window)
+                       "box"           - the same width as the box (like tkinter)
+                       a number        - that many pixels
+                       Choices that still don't fit end in "...".
+
+    A chosen value that is too long for the box ends in "..." too.
 
     Example:
         hero = StringVar("Knight")
@@ -2457,10 +2645,12 @@ class Combobox(Widget):
                  max_rows=6, fg=None, bg=None, select_fg=None, select_bg=None,
                  border_color=None, border_colour=None, font_name=None, font_size=None,
                  center=False, visible=True, state="normal", style=None, editable=False,
-                 cursor=None):
+                 cursor=None, list_width="fit", font_style=None):
         super().__init__(x, y, width, 0, center, visible, style, state)
         self.cursor = cursor
         self.editable = editable
+        self.list_width = list_width
+        self._longest = (None, 0)    # (what was measured, width of the longest choice)
         self.typed = None            # editable: the words typed so far (None = not typing)
         self.values = list(values) if values else []
         if textvariable is None:
@@ -2475,6 +2665,7 @@ class Combobox(Widget):
         self.border_color = _pick(border_color, border_colour)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.is_open = False
         self.scroll = 0
         self.highlight = 0           # choice under the mouse / arrow keys
@@ -2560,9 +2751,32 @@ class Combobox(Widget):
             return False
         return True
 
+    def _longest_choice(self):
+        """Width in pixels of the longest choice (measured again only if they change)."""
+        font = self._font()
+        key = (id(font), tuple(str(value) for value in self.values))
+        if self._longest[0] != key:
+            widest = max([font.size(text)[0] for text in key[1]] + [0])
+            self._longest = (key, widest)
+        return self._longest[1]
+
     def _list_rect(self, r):
         rows = max(1, min(self.max_rows, len(self._shown_values())))
-        return pg.Rect(r.x, r.bottom, r.width, rows * self._row_height() + 4)
+        width = r.width
+        if self.list_width == "fit":
+            # room for the text, its padding and the border
+            width = max(r.width, self._longest_choice() + 16)
+        elif self.list_width != "box":
+            width = int(self.list_width)
+        lst = pg.Rect(r.x, r.bottom, width, rows * self._row_height() + 4)
+        # Keep the list inside the window (move it left, or make it narrower)
+        screen = pg.display.get_surface()
+        if screen is not None:
+            screen_width = screen.get_width()
+            lst.width = min(lst.width, screen_width)
+            if lst.right > screen_width:
+                lst.x = screen_width - lst.width
+        return lst
 
     def focus_action(self, action):
         if not self.values:
@@ -2628,15 +2842,23 @@ class Combobox(Widget):
         if self.typed is not None and self.is_open:
             # editable and typing: show the typed words and a cursor
             # (the current value in grey until something is typed)
+            room = r.width - 34              # the box, less the padding and the arrow
             if self.typed:
-                surface = font.render(self.typed, True, self._text_colour())
+                # Too long? Show the END of the typed words, so the cursor stays in view
+                shown = self.typed
+                while len(shown) > 1 and font.size(shown)[0] > room:
+                    shown = shown[1:]
+                surface = font.render(shown, True, self._text_colour())
             else:
-                surface = font.render(str(self.get()), True, self.cget("disabled_fg"))
+                words = _fit_text(font, self.get(), room)
+                surface = font.render(words, True, self.cget("disabled_fg"))
             screen.blit(surface, (r.x + 6, r.centery - surface.get_height() // 2))
             cursor_x = r.x + 6 + (surface.get_width() if self.typed else 0)
             pg.draw.line(screen, self.cget("fg"), (cursor_x, r.y + 6), (cursor_x, r.bottom - 6), 2)
         else:
-            surface = font.render(str(self.get()), True, self._text_colour())
+            # A long value ends in "..." so it stops before the arrow
+            words = _fit_text(font, self.get(), r.width - 34)
+            surface = font.render(words, True, self._text_colour())
             screen.blit(surface, (r.x + 6, r.centery - surface.get_height() // 2))
         # Arrow
         cx, cy = r.right - 14, r.centery
@@ -2668,7 +2890,8 @@ class Combobox(Widget):
             if index == self.highlight:
                 pg.draw.rect(screen, self.cget("select_bg"), row_rect)
                 colour = self.cget("select_fg")
-            surface = font.render(str(shown[index]), True, colour)
+            words = _fit_text(font, shown[index], row_rect.width - 8)
+            surface = font.render(words, True, colour)
             screen.blit(surface, (row_rect.x + 4, row_rect.centery - surface.get_height() // 2))
         pg.draw.rect(screen, self.cget("border_color"), lst, 2)
 
@@ -2722,7 +2945,7 @@ class Progressbar(Widget):
                  bar_image=None, trough_image=None, font_name=None, font_size=None,
                  center=False, visible=True, style=None,
                  low_color=None, low_colour=None, low_at=0.25, animate=False,
-                 ghost_color=None, ghost_colour=None, cursor=None):
+                 ghost_color=None, ghost_colour=None, cursor=None, font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style)
         self.cursor = cursor
         self.length = length
@@ -2742,6 +2965,7 @@ class Progressbar(Widget):
         self.trough_image = trough_image
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.running = mode == "indeterminate"
         self._bounce = 0.0           # position of the moving block (indeterminate)
         self.low_color = _pick(low_color, low_colour)
@@ -2872,7 +3096,8 @@ class Progressbar(Widget):
                          border_radius=radius)
         if self.show_text and self.mode == "determinate":
             font = get_font(self.cget("font_name"), max(12, min(self.cget("font_size"),
-                                                                 self.thickness)))
+                                                                 self.thickness)),
+                            self.cget("font_style"))
             words = font.render(f"{int(self.fraction() * 100)}%", True, self.cget("fg"))
             screen.blit(words, words.get_rect(center=r.center))
 
@@ -3662,6 +3887,18 @@ class Table(Widget):
                     (see below)
         fg, bg, select_fg, select_bg, heading_bg, border_color, font_name,
         font_size, style
+        max_width - widest a column grows to fit its contents (for columns
+                    with no width set): 300 pixels (default), another
+                    number, or "fit" (no limit). A column can have its own:
+                    table.column("Notes", max_width="fit")
+        resizable_columns - True: drag the line between two headings to
+                    change a column's width; double-click the line to fit
+                    the column to its contents (like Excel)
+        cell_tooltips - True: rest the mouse on a cell whose text is cut
+                    off ("...") to see all of it
+
+    Text that is too long for its cell ends in "...". table.autofit()
+    makes the columns fit their contents (no 300 pixel limit).
 
     Spreadsheet mode (edit_mode="spreadsheet"), like Excel:
         click a cell        pick it (it gets a yellow outline)
@@ -3676,7 +3913,8 @@ class Table(Widget):
     Only editable columns can be picked.
 
     Methods (like Treeview): insert, delete, item, set, get, clear, load,
-    get_children, selection, selection_set, see, heading, column, sort_by
+    get_children, selection, selection_set, see, heading, column, sort_by,
+    autofit
     """
 
     takes_focus = True
@@ -3686,9 +3924,18 @@ class Table(Widget):
                  fg=None, bg=None, select_fg=None, select_bg=None, heading_bg=None,
                  font_name=None, font_size=None, center=False, visible=True,
                  state="normal", style=None, border_color=None, border_colour=None,
-                 edit_mode="double_click", cursor=None):
+                 edit_mode="double_click", cursor=None, max_width=300,
+                 resizable_columns=False, cell_tooltips=False, font_style=None):
         super().__init__(x, y, center=center, visible=visible, style=style, state=state)
         self.cursor = cursor
+        self.max_width = max_width
+        self.resizable_columns = resizable_columns
+        self.cell_tooltips = cell_tooltips
+        self._resizing = None        # (column, mouse x, width) while dragging a column edge
+        self._edge_click = (0, None) # (time, column): to spot a double-click on an edge
+        self._tip = None             # (cell rect, full text, time the mouse got there)
+        self._changes = 0            # goes up when rows change (column widths are re-measured)
+        self._widths_cache = (None, None)
         self.columns = list(columns)
         self.rows = rows
         self._given_width = width
@@ -3704,6 +3951,7 @@ class Table(Widget):
         self.border_color = _pick(border_color, border_colour)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         if edit_mode not in ("double_click", "spreadsheet"):
             raise ValueError('edit_mode must be "double_click" or "spreadsheet"')
         self.edit_mode = edit_mode
@@ -3711,7 +3959,8 @@ class Table(Widget):
         self.settings = {name: {"width": None, "anchor": "w", "type": None, "check": None,
                                 "editable": editable is True or
                                 (isinstance(editable, (list, tuple)) and name in editable),
-                                "heading": name, "sortable": True} for name in self.columns}
+                                "heading": name, "sortable": True, "max_width": None}
+                         for name in self.columns}
         self.items = {}              # id -> {"values", "parent", "children", "open"}
         self.top_level = []          # ids of rows with no parent
         self._next_id = 1
@@ -3730,24 +3979,60 @@ class Table(Widget):
 
     def _column_widths(self):
         font = self._font()
+        # Measuring every cell is slow, so the answer is kept until something
+        # changes (rows, column settings, the font or the table's size)
+        key = (id(font), self._changes, self._given_width, self.max_width, self.tree,
+               tuple(tuple(sorted(self.settings[name].items(), key=lambda kv: kv[0]))
+                     for name in self.columns))
+        try:
+            if self._widths_cache[0] == key:
+                return list(self._widths_cache[1])
+        except TypeError:          # e.g. a check function that can't be compared
+            pass
         widths = []
         for name in self.columns:
             s = self.settings[name]
             if s["width"]:
                 widths.append(s["width"])
                 continue
-            longest = font.size(str(s["heading"]))[0] + 24
-            for row in self.items.values():
-                index = self.columns.index(name)
-                value = row["values"][index] if index < len(row["values"]) else ""
-                longest = max(longest, font.size(str(value))[0] + 16)
-            widths.append(min(longest, 300))
+            longest = self._content_width(name)
+            limit = s["max_width"] if s["max_width"] is not None else self.max_width
+            if limit != "fit" and limit:         # "fit" or 0 = no limit
+                longest = min(longest, limit)
+            widths.append(longest)
         if self.tree and widths:
             widths[0] += 20 * (self._max_depth() + 1)
         if self._given_width:
             spare = self._given_width - self.BAR_SPACE - sum(widths)
             widths[-1] = max(30, widths[-1] + spare)
-        return widths
+        self._widths_cache = (key, widths)
+        return list(widths)
+
+    def _content_width(self, name):
+        """Pixels needed to show the heading and every value in a column in full."""
+        font = self._font()
+        s = self.settings[name]
+        index = self.columns.index(name)
+        longest = font.size(str(s["heading"]))[0] + 24
+        for row in self.items.values():
+            value = row["values"][index] if index < len(row["values"]) else ""
+            longest = max(longest, font.size(str(value))[0] + 16)
+        return longest
+
+    def autofit(self, column=None):
+        """
+        Make a column (or every column) just wide enough for its contents,
+        with no 300 pixel limit. It is done once: call it again after
+        adding rows if you want it to fit again.
+            table.load(rows)
+            table.autofit()            # all columns
+            table.autofit("Notes")     # one column
+        """
+        names = self.columns if column is None else [column]
+        for name in names:
+            extra = 20 * (self._max_depth() + 1) if self.tree and name == self.columns[0] else 0
+            self.settings[name]["width"] = self._content_width(name) + extra
+        self._refresh()
 
     def _max_depth(self):
         def depth(i):
@@ -3772,16 +4057,19 @@ class Table(Widget):
         if sortable is not None:
             self.settings[column]["sortable"] = sortable
 
-    def column(self, column, width=None, anchor=None, type=None, editable=None, check=None):
+    def column(self, column, width=None, anchor=None, type=None, editable=None, check=None,
+               max_width=None):
         """
         Set up a column: width in pixels, anchor ("w" left, "center", "e" right),
         type (int / float: only numbers can be typed when editing),
         editable (True / False), check (a function given the typed text that
-        returns True if it is allowed).
+        returns True if it is allowed), max_width (widest it grows to fit its
+        contents when no width is set: pixels, or "fit" for no limit).
         """
         s = self.settings[column]
         for key, value in (("width", width), ("anchor", anchor), ("type", type),
-                           ("editable", editable), ("check", check)):
+                           ("editable", editable), ("check", check),
+                           ("max_width", max_width)):
             if value is not None:
                 s[key] = value
         self._refresh()
@@ -3798,6 +4086,7 @@ class Table(Widget):
             siblings.append(row_id)
         else:
             siblings.insert(index, row_id)
+        self._changes += 1
         self._refresh()
         return row_id
 
@@ -3813,10 +4102,12 @@ class Table(Widget):
         del self.items[row_id]
         if self.selected == row_id:
             self.selected = None
+        self._changes += 1
         self._refresh()
 
     def clear(self):
         self.items, self.top_level, self.selected, self.scroll = {}, [], None, 0
+        self._changes += 1
 
     def load(self, rows):
         """Replace everything with a list of rows, e.g. load(high_scores.scores)."""
@@ -3839,6 +4130,7 @@ class Table(Widget):
         while len(values) <= index:
             values.append("")
         values[index] = value
+        self._changes += 1
 
     def get_children(self, parent=None):
         return list(self.top_level if parent is None else self.items[parent]["children"])
@@ -4077,6 +4369,57 @@ class Table(Widget):
             return (rows[index][0], column)
         return (None, column)
 
+    def _edge_at(self, pos, offset=(0, 0)):
+        """resizable_columns: the column whose right-hand edge (in the headings) is at pos."""
+        if not self.resizable_columns:
+            return None
+        r, widths, xs = self._table_layout(offset)
+        if not (r.y + 2 <= pos[1] < r.y + 2 + self._row_height()):
+            return None
+        for i, x in enumerate(xs):
+            if abs(pos[0] - (x + widths[i])) <= 4:      # 4 pixels either side of the line
+                return self.columns[i]
+        return None
+
+    def _resize_event(self, event, offset):
+        """resizable_columns: drag a column edge, or double-click it to fit. True if used."""
+        if self._resizing and event.type == pg.MOUSEMOTION:
+            name, start_x, start_width = self._resizing
+            self.settings[name]["width"] = max(20, start_width + event.pos[0] - start_x)
+            self._refresh()
+            return True
+        if self._resizing and event.type == pg.MOUSEBUTTONUP and event.button == 1:
+            self._resizing = None
+            return True
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            name = self._edge_at(event.pos, offset)
+            if name is None:
+                return False
+            now = pg.time.get_ticks()
+            last_time, last_name = self._edge_click
+            self._edge_click = (now, name)
+            if last_name == name and now - last_time < 400:    # double-click: fit it
+                self.autofit(name)
+                self._edge_click = (0, None)
+                return True
+            index = self.columns.index(name)
+            self._resizing = (name, event.pos[0], self._column_widths()[index])
+            return True
+        return False
+
+    def _drawn(self, screen, offset):
+        super()._drawn(screen, offset)
+        # resizable_columns: tell Cursor about the table, so it can show the
+        # resize arrow over a column edge (only when Cursor.update is used)
+        if self.resizable_columns and self.cursor is None:
+            Cursor._on_screen(self, offset, screen.get_clip())
+
+    def _cursor_at(self, pos, offset):
+        """The pointer to show at pos (Cursor asks this)."""
+        if self._resizing or self._edge_at(pos, offset):
+            return "resize_lr"
+        return self.cursor
+
     # ---- keyboard focus ----
     def focus_action(self, action):
         rows = [i for i, d in self._visible_rows()]
@@ -4110,9 +4453,12 @@ class Table(Widget):
 
     def handle_event(self, event, offset=(0, 0)):
         if not self.active:
+            self._resizing = None
             return False
         if self.editing and event.type == pg.KEYDOWN:
             return self._edit_key(event)
+        if self.resizable_columns and self._resize_event(event, offset):
+            return True
         if self.cell and event.type == pg.KEYDOWN:
             if self.cell[0] not in self.items:           # its row was deleted
                 self.cell = None
@@ -4188,6 +4534,7 @@ class Table(Widget):
         row_h = self._row_height()
         pg.draw.rect(screen, self.cget("bg"), r)
         mouse = pg.mouse.get_pos()
+        hovered_tip = None           # (cell, full text) of a cut-off cell under the mouse
 
         # Headings
         heading_bg = self.cget("heading_bg") or self.cget("button_bg") or (190, 190, 200)
@@ -4196,7 +4543,10 @@ class Table(Widget):
             pg.draw.rect(screen, heading_bg, cell)
             pg.draw.rect(screen, self.cget("border_color"), cell, 1)
             words = str(self.settings[name]["heading"])
-            text = font.render(words, True, self._text_colour())
+            room = cell.width - 12
+            if self.sorted_by and self.sorted_by[0] == name:
+                room = cell.width - 24                           # leave room for the arrow
+            text = font.render(_fit_text(font, words, room), True, self._text_colour())
             screen.blit(text, (cell.x + 6, cell.centery - text.get_height() // 2))
             if i == len(self.columns) - 1:
                 # an empty heading above the scroll bar, so the row is full width
@@ -4261,7 +4611,10 @@ class Table(Widget):
                     pg.draw.line(screen, BLACK, (caret_x, box.y + 3), (caret_x, box.bottom - 3))
                     continue
                 value = values[i] if i < len(values) else ""
-                text = font.render(str(value), True, colour)
+                words = _fit_text(font, value, cell.right - 6 - left)
+                if words != str(value) and self.cell_tooltips and cell.collidepoint(mouse):
+                    hovered_tip = (cell, str(value))
+                text = font.render(words, True, colour)
                 anchor = self.settings[name]["anchor"]
                 if anchor == "e":
                     tx = cell.right - 6 - text.get_width()
@@ -4285,6 +4638,38 @@ class Table(Widget):
             screen.blit(get_font(None, 18).render(self.edit_error, True, (255, 90, 90)),
                         (r.x, r.bottom + 2))
         self._draw_focus(screen, r)
+
+        # cell_tooltips: remember when the mouse arrived on a cut-off cell
+        if hovered_tip is None or self._resizing:
+            self._tip = None
+        elif self._tip is None or self._tip[0] != hovered_tip[0]:
+            self._tip = (hovered_tip[0], hovered_tip[1], pg.time.get_ticks())
+        self.draw_overlay(screen, offset)
+
+    TIP_DELAY = 500     # ms the mouse rests on a cut-off cell before its tooltip shows
+
+    def draw_overlay(self, screen, offset=(0, 0)):
+        """Draw the tooltip of a cut-off cell (Frames call this last so it is on top)."""
+        if not (self.visible and self._tip):
+            return
+        cell, words, since = self._tip
+        if pg.time.get_ticks() - since < self.TIP_DELAY:
+            return
+        font = self._font()
+        text = font.render(words, True, WHITE)
+        box = pg.Rect(0, 0, min(text.get_width() + 12, screen.get_width()),
+                      text.get_height() + 8)
+        box.topleft = (cell.x, cell.bottom + 2)
+        if box.bottom > screen.get_height():           # no room below: show it above
+            box.bottom = cell.y - 2
+        box.right = min(box.right, screen.get_width())  # keep it in the window
+        box.x = max(0, box.x)
+        pg.draw.rect(screen, (20, 20, 30), box)
+        pg.draw.rect(screen, (200, 200, 200), box, 1)
+        old_clip = screen.get_clip()
+        screen.set_clip(box)
+        screen.blit(text, (box.x + 6, box.y + 4))
+        screen.set_clip(old_clip)
 
 
 # ================================
@@ -4322,7 +4707,7 @@ class Menu:
 
     def __init__(self, master=None, bar=False, accelerators=True, width=None, fg=None,
                  bg=None, select_fg=None, select_bg=None, font_name=None, font_size=None,
-                 style=None, tearoff=0):
+                 style=None, tearoff=0, font_style=None):
         self.master = master
         self.entries = []
         self.is_bar = bar
@@ -4331,6 +4716,7 @@ class Menu:
         self.fg, self.bg = fg, bg
         self.select_fg, self.select_bg = select_fg, select_bg
         self.font_name, self.font_size = font_name, font_size
+        self.font_style = font_style
         self.style = style
         self.visible = True
         self._chain = []            # open menus: [{"menu", "rect", "hover"}]
@@ -4345,7 +4731,8 @@ class Menu:
         return Style.lookup(names, option)
 
     def _font(self):
-        return get_font(self.cget("font_name"), self.cget("font_size"))
+        return get_font(self.cget("font_name"), self.cget("font_size"),
+                        self.cget("font_style"))
 
     # ---- adding entries ----
     def _add(self, kind, **options):
@@ -4708,7 +5095,7 @@ class LabelFrame(Frame):
     Parameters: the same as Frame, plus
         text - the title
         fg   - title colour
-        font_name, font_size
+        font_name, font_size, font_style
 
     Example:
         group = LabelFrame(50, 50, 250, 150, "Difficulty")
@@ -4716,12 +5103,13 @@ class LabelFrame(Frame):
     """
 
     def __init__(self, x, y=0, width=None, height=None, text="", fg=None, font_name=None,
-                 font_size=None, **options):
+                 font_size=None, font_style=None, **options):
         super().__init__(x, y, width, height, **options)
         self.text = text
         self.fg = fg
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
 
     def _arrange(self):
         self.top_space = self._font().get_height() // 2 + 8   # room for the title
@@ -4771,7 +5159,7 @@ class Notebook(Container):
         x, y, width, height - position and size (including the tabs)
         tab_height    - height of the tabs
         command       - function to run when the tab changes
-        fg, bg, tab_bg, select_bg, border_color, border_width, font_name, font_size
+        fg, bg, tab_bg, select_bg, border_color, border_width, font_name, font_size, font_style
 
     Example:
         settings = Notebook(100, 50, 400, 300)
@@ -4786,7 +5174,7 @@ class Notebook(Container):
                  fg=None, bg=None, tab_bg=None, select_bg=None,
                  border_color=None, border_colour=None, border_width=None,
                  font_name=None, font_size=None, center=False, visible=True, style=None,
-                 cursor=None):
+                 cursor=None, font_style=None):
         super().__init__(x, y, width, height, bg, _pick(border_color, border_colour),
                          border_width, 0, 0, center, visible, style)
         self.cursor = cursor
@@ -4797,6 +5185,7 @@ class Notebook(Container):
         self.select_bg = select_bg
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.tabs = []              # list of (text, page)
         self.selected = 0
         self.top_space = tab_height
@@ -4901,6 +5290,7 @@ class Popup(Container):
         title         - words in the title bar
         fg            - title colour
         title_font_size, title_font_name - the title's text (default 24)
+        title_font_style - e.g. "bold" for a bold title (default: plain)
         bg            - window colour
         border_color  - border colour (border_colour also works)
         border_width  - border thickness
@@ -4920,7 +5310,8 @@ class Popup(Container):
     def __init__(self, x, y=0, width=300, height=200, title="Popup", fg=None, bg=None,
                  border_color=None, border_colour=None, border_width=None,
                  dim=True, pad_x=10, pad_y=0, center=False, visible=False, style=None,
-                 title_font_size=None, title_font_name=None, cursor=None):
+                 title_font_size=None, title_font_name=None, cursor=None,
+                 title_font_style=None):
         super().__init__(x, y, width, height, bg, _pick(border_color, border_colour),
                          border_width, pad_x, pad_y, center, visible, style)
         self.cursor = cursor
@@ -4929,6 +5320,7 @@ class Popup(Container):
         self.dim = dim
         self.title_font_size = title_font_size
         self.title_font_name = title_font_name
+        self.title_font_style = title_font_style
         self.top_space = self.TITLE_HEIGHT
         self.close_button = Button(width - 30, 10, 20, 20, "X", command=self.hide,
                                    fg=WHITE, bg=(200, 60, 60), hover_bg=(255, 80, 80),
@@ -4962,13 +5354,15 @@ class Popup(Container):
         self._draw_box(screen, r, radius=10)
         draw_text(screen, self.title, r.x + 10, r.y + 10, fg=self.cget("fg"),
                   font_size=self.cget("title_font_size"),
-                  font_name=self.cget("title_font_name"))
+                  font_name=self.cget("title_font_name"),
+                  font_style=self.cget("title_font_style"))
         self.draw_children(screen, offset)
         self.close_button.draw(screen, r.topleft)
 
     def _title_space(self):
         """Height of the title bar: 40 pixels, or more for a big title font."""
-        font = get_font(self.cget("title_font_name"), self.cget("title_font_size"))
+        font = get_font(self.cget("title_font_name"), self.cget("title_font_size"),
+                        self.cget("title_font_style"))
         return max(self.TITLE_HEIGHT, font.get_height() + 20)
 
 
@@ -5296,10 +5690,16 @@ class FocusGroup:
                    "arrows" - arrow keys move, Enter / Space press
                    "tab"    - Tab / Shift+Tab move, Enter / Space press,
                               arrow keys only change sliders, lists etc.
+                              Good for forms: Tab always moves on, even
+                              out of a TextBox, and moving onto a TextBox
+                              starts typing in it.
                    "wasd"   - W A S D move, Enter / Space press
                    or a dict, e.g. {"next": [pg.K_DOWN], "previous": [pg.K_UP],
                    "activate": [pg.K_RETURN], "left": [pg.K_LEFT], "right": [pg.K_RIGHT]}
         active   - True to start switched on
+
+    Clicking a widget in the group moves the highlight to it (the widget
+    still gets the click as normal).
 
     handle_event(event) returns True if it used the event, so you can do:
         if not menu_focus.handle_event(event):
@@ -5356,7 +5756,13 @@ class FocusGroup:
 
     def _show_focus(self):
         for i, widget in enumerate(self.widgets):
+            was_focused = getattr(widget, "focused", False)
             widget.focused = self._active and i == self.index
+            if isinstance(widget, TextBox):
+                if was_focused and not widget.focused:
+                    widget.typing = False         # moving away stops typing in it
+                elif widget.focused and not was_focused and self.tab_mode:
+                    widget.typing = True          # Tab mode: moving onto it starts typing
             if widget.focused:
                 inner, parent = widget, widget.parent
                 while parent is not None:            # scroll it into view
@@ -5422,14 +5828,35 @@ class FocusGroup:
                 return action
         return None
 
+    def _click(self, event):
+        """A click on one of our widgets moves the highlight to it."""
+        for i, widget in enumerate(self.widgets):
+            if i != self.index and widget.active and \
+                    widget.get_rect(widget._last_offset).collidepoint(event.pos):
+                # The TextBox itself decides if the click starts typing (it
+                # depends on where the click is), so keep what it already chose
+                typing = getattr(widget, "typing", None)
+                self.index = i
+                self._show_focus()
+                if isinstance(widget, TextBox):
+                    widget.typing = typing
+                return
+
     def handle_event(self, event):
         """Use the event if it is one of our keys. Returns True if used."""
         if not self._active:
             return False
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            self._click(event)
+            return False            # the widget still gets the click
         widget = self.focused_widget()
-        # A Table cell being edited gets every key
+        # A Table cell being edited gets every key (Tab moves to the next cell)
         if getattr(widget, "editing", None) and event.type == pg.KEYDOWN:
             return widget._edit_key(event)
+        # Tab mode: Tab / Shift+Tab always move on, even out of a TextBox
+        if self.tab_mode and event.type == pg.KEYDOWN and event.key == pg.K_TAB:
+            self._do(self._action_for_key(event))
+            return True
         # A TextBox that is being typed in gets every key (Enter / Escape finish)
         if isinstance(widget, TextBox) and widget.typing and event.type == pg.KEYDOWN:
             widget._key(event)
@@ -5552,7 +5979,7 @@ class Dialogue(Widget):
         fg, bg     - text and box colours
         name_fg    - colour of the speaker's name; name_bg - a colour
                      behind the name (None = none)
-        border_color, border_width, font_name, font_size
+        border_color, border_width, font_name, font_size, font_style
         center     - if True, (x, y) is the centre of the box
 
     Also:
@@ -5580,7 +6007,8 @@ class Dialogue(Widget):
                  actions=None, flags=None, type_speed=40, type_sound=None, on_end=None,
                  keys="arrows", portrait_size=None, fg=None, bg=None, name_fg=None,
                  name_bg=None, border_color=None, border_colour=None, border_width=None,
-                 font_name=None, font_size=None, center=False, style=None, cursor=None):
+                 font_name=None, font_size=None, center=False, style=None, cursor=None,
+                 font_style=None):
         # It starts hidden: start() opens it
         super().__init__(x, y, width, height, center, False, style)
         self.cursor = cursor
@@ -5601,6 +6029,7 @@ class Dialogue(Widget):
         self.border_width = border_width
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
 
         self.part = None              # the part being shown, e.g. "start"
         self.line = 0                 # which line of that part (0 = first)
@@ -5940,6 +6369,7 @@ class Dialogue(Widget):
         self.text.fg = self.cget("fg")
         self.text.font_name = self.cget("font_name")
         self.text.font_size = self.cget("font_size")
+        self.text.font_style = self.cget("font_style")
         self.text.width = text_rect.width
         self.text.x, self.text.y = text_rect.topleft
         self.text.draw(screen)
@@ -8020,8 +8450,11 @@ class Cursor:
                 area = clip                              # a dimmed Popup covers the screen
             if not area.collidepoint(mouse):
                 continue
-            if widget.cursor is not None and widget.state != "disabled":
-                choice = widget.cursor
+            # (a widget can choose a pointer for each spot, e.g. a Table's column edges)
+            name = widget._cursor_at(mouse, offset) if hasattr(widget, "_cursor_at") \
+                else widget.cursor
+            if name is not None and widget.state != "disabled":
+                choice = name
                 break
             if isinstance(widget, Popup):                # a Popup covers what is under it
                 break
@@ -9931,12 +10364,12 @@ class Tooltip:
     returns the text (so it can show stats that change).
 
     Parameters: delay (ms before it shows), width, fg, bg, border_color,
-    font_name, font_size, padding
+    font_name, font_size, font_style, padding
     """
 
     def __init__(self, delay=400, width=220, fg=WHITE, bg=(20, 20, 30),
                  border_color=(200, 200, 200), border_colour=None,
-                 font_name=None, font_size=20, padding=8):
+                 font_name=None, font_size=20, padding=8, font_style=None):
         self.delay = delay
         self.width = width
         self.fg = fg
@@ -9944,6 +10377,7 @@ class Tooltip:
         self.border_color = _pick(border_colour, border_color)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.padding = padding
         self.targets = []           # list of (object, text or function)
         self.current = None
@@ -9988,9 +10422,9 @@ class Tooltip:
             return
         box = Message(0, 0, words, width=self.width, fg=self.fg, bg=self.bg,
                       font_name=self.font_name, font_size=self.font_size,
-                      padding=self.padding)
+                      padding=self.padding, font_style=self.font_style)
         # Fit the box to the text, and keep it on screen
-        font = get_font(self.font_name, self.font_size)
+        font = get_font(self.font_name, self.font_size, self.font_style)
         widest = max(font.size(line)[0] for line in box._lines())
         box.width = min(self.width, widest + self.padding * 2)
         box._refresh()
@@ -11459,7 +11893,9 @@ class FloatingText:
         x, y          - where the middle of the text starts (world position)
         text          - the words or number to show
         color         - text colour (default white); colour= also works
-        font_name, font_size - the font (font_name=None is pygame's default)
+        font_name, font_size - the font (font_name=None is pygame's default;
+                        a file like "assets/my.ttf" works too)
+        font_style    - e.g. "bold" (default: plain)
         speed         - how fast it floats up, in pixels per second
         duration      - how long it lasts, in ms (it fades out in the second half)
         outline_color - a thin outline so it is readable on any background;
@@ -11468,7 +11904,7 @@ class FloatingText:
 
     def __init__(self, x, y, text, color=None, font_name=None, font_size=24,
                  speed=60, duration=1000, outline_color=(0, 0, 0), colour=None,
-                 outline_colour=None):
+                 outline_colour=None, font_style=None):
         self.x = x
         self.y = float(y)           # float, so slow speeds still move smoothly
         self.text = str(text)       # numbers become text: 25 -> "25"
@@ -11476,6 +11912,7 @@ class FloatingText:
         self.outline_color = _pick(outline_colour, outline_color)
         self.font_name = font_name
         self.font_size = font_size
+        self.font_style = font_style
         self.speed = speed
         self.duration = duration
         self.age = 0                # ms since it appeared
@@ -11485,7 +11922,7 @@ class FloatingText:
 
     def _make_image(self):
         """Draw the text (and its outline) once, so each frame is quick."""
-        font = get_font(self.font_name, self.font_size)
+        font = get_font(self.font_name, self.font_size, self.font_style)
         words = font.render(self.text, True, pg.Color(self.color))
         if self.outline_color is None:
             return words

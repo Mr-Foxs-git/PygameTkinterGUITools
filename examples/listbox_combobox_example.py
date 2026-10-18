@@ -3,6 +3,8 @@ Listbox and Combobox example - choosing from lists.
 
 Shows: Listbox (scrolling list) with insert / delete, and Combobox
 (drop-down). Scroll the list with the mouse wheel.
+A long choice ends in "..." in the box, and the open list widens to fit it
+(list_width="fit" is the default; try list_width="box").
 """
 import os
 import sys
@@ -48,7 +50,8 @@ def init_pygame():
 
     hero = StringVar("Knight")
     hero_box = Combobox(350, 80, 220, values=["Knight", "Wizard", "Archer", "Rogue",
-                                             "Healer", "Robot", "Dragon"],
+                                             "Healer", "Robot", "Dragon",
+                                             "Sir Reginald the Unbelievably Brave"],
                         textvariable=hero, command=level_chosen)
     chosen = Label(50, 500, "Choose a level and a hero", fg=(255, 220, 0))
 

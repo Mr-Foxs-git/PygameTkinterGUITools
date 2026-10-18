@@ -8,6 +8,8 @@ Shows the newer form options:
   Button     active_bg= (pressed colour), sound=, repeatdelay= / repeatinterval=
              (hold + or - to keep counting)
   askstring() / askinteger() - question boxes the player types into
+  FocusGroup keys="tab" - Tab / Shift+Tab move between the boxes and buttons
+             (like a login form); clicking a box moves the focus there too
 """
 import os
 import sys
@@ -17,7 +19,7 @@ import pygame as pg
 # In your own game, just put PygameTkinterGUITools.py next to your game file.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from PygameTkinterGUITools import (TextBox, Button, Label, Combobox, Listbox,
-                                   askstring, askinteger, init_audio)
+                                   askstring, askinteger, init_audio, FocusGroup)
 
 # ---------- Settings ----------
 WIDTH, HEIGHT = 800, 600
@@ -84,6 +86,7 @@ def init_pygame():
     """Set up pygame, the window, the clock and all game objects."""
     global screen, clock, name_box, name_help, password_box, age_box, hero_box
     global hero_title, skills_title, skills_list, level_label, plus_button, minus_button, buttons, result
+    global form_focus
     init_audio()                       # sound setup - BEFORE pg.init()
     pg.init()
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -119,6 +122,9 @@ def init_pygame():
                       active_bg=(40, 80, 180), sound=CLICK)]
     result = Label(30, 420, "Fill in the form, then press Done", font_size=26,
                    outline=2)
+    # Tab / Shift+Tab move between these (Enter or Space presses a button)
+    form_focus = FocusGroup(name_box, password_box, age_box, *buttons[2:],
+                            keys="tab", active=True)
 
 
 def handle_inputs():
@@ -135,6 +141,8 @@ def handle_inputs():
             continue
         # An open drop-down list is on top, so it gets events first too
         if hero_box.handle_event(event):
+            continue
+        if form_focus.handle_event(event):     # Tab keys (and typing in the focused box)
             continue
         name_box.handle_event(event)
         password_box.handle_event(event)
