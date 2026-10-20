@@ -97,6 +97,8 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | I want to... | Example |
 |---|---|
 | Show text, a score or a timer | [`label_example.py`](examples/label_example.py) |
+| Make long text fit (shrink, cut with "...", wrap) and fade when it changes | [`label_overflow_example.py`](examples/label_overflow_example.py) |
+| A see-through window on top of other programs, dragged with the mouse, with hotkeys that work in any program (Windows) | [`overlay_window_example.py`](examples/overlay_window_example.py) |
 | Make clickable buttons | [`button_example.py`](examples/button_example.py) |
 | Let the player type (e.g. their name) | [`textbox_example.py`](examples/textbox_example.py) |
 | A form: passwords, hints, numbers only, type-to-search lists, choose several, hold-to-repeat buttons, "type your name" boxes | [`form_example.py`](examples/form_example.py) |
@@ -180,7 +182,7 @@ and move, hide and update with it.
 | Class / function | What it does |
 |---|---|
 | `Frame` | A box that holds other widgets and draws them together |
-| `Label` | Displays text |
+| `Label` | Displays text (it can shrink, cut or wrap long text to fit, and fade when it changes) |
 | `Button` | A clickable button that runs a `command` function |
 | `TextBox` | A box the player can type into (like tkinter `Entry`) |
 | `Popup` | A pop-up window with a title and close button |
@@ -247,6 +249,8 @@ and move, hide and update with it.
 | `Tile` / `AnimatedTile` | Map tiles (static or animated) |
 | `World` | Puts a map, camera and sprites together. `y_sort=True` draws whatever is lower on the screen in front |
 | `JoystickManager` | Reads any game controller (see below) |
+| `AppWindow` | Windows only: makes the window see-through, keeps it on top, lets you drag it |
+| `GlobalKeys` | Windows only: hotkeys that work while another program is in front |
 
 ## Quick reference
 
@@ -261,6 +265,18 @@ help_text = Label(400, 500, "Arrows to move\nSpace to jump", shadow=True,
                   justify="center", center=True)              # "\n" = new line
 ```
 `outline_color` and `shadow_color` (or `colour`) change the colours.
+
+Long text (e.g. a song title) and smooth changes:
+```python
+song = Label(450, 60, title, font_size=48, center=True, max_width=820)  # shrinks to fit
+artist = Label(450, 120, name, max_width=600, overflow="cut")            # ends in "..."
+story = Label(20, 200, words, max_width=400, overflow="wrap")            # more lines
+story = Label(20, 200, words, wraplength=400)                            # the tkinter name
+song = Label(450, 60, title, font_size=48, center=True, fade_ms=400)     # cross-fades
+```
+`overflow="shrink"` is the default once `max_width` is given; it stops at
+`min_font_size` (10) and then cuts with "...". A shrunk label stays as tall as
+the full-size text, so nothing below it jumps. F1 shows the `max_width` box.
 
 ### Button
 ```python
@@ -858,6 +874,29 @@ if keys.is_pressed("right"):            # EVERY frame while held -> movement
 `MouseInput` works the same way with `"left"`, `"middle"` and `"right"`,
 plus `mouse.pos`, `mouse.moved` and `mouse.wheel`.
 
+### Overlay windows (AppWindow and GlobalKeys - Windows only)
+```python
+screen = pg.display.set_mode((900, 260), pg.NOFRAME)    # no title bar
+window = AppWindow(transparent_color=(1, 1, 1), topmost=True,
+                   draggable=True, on_moved=save_position)
+hotkeys = GlobalKeys()
+hotkeys.bind("show_hide", "o", ctrl=True, shift=True)
+
+window.handle_event(event)              # in handle_inputs(): drag to move
+hotkeys.update(tick)                    # FIRST thing in update(tick)
+if hotkeys.was_pressed("show_hide"):    # works even when another program is in front
+    showing = not showing
+screen.fill((1, 1, 1))                  # in draw_game(): this colour is see-through
+```
+- Make the `AppWindow` after `set_mode()`. `window.move(x, y)` and
+  `window.get_position()` place it; `config(topmost=False)` etc. change it.
+- See-through is all-or-nothing for each pixel: use `outline=` on Labels, not
+  `shadow=`. Don't use black as the see-through colour, or black outlines vanish.
+  Clicks on see-through pixels go to the window underneath.
+- `GlobalKeys` only checks the keys you bind, and the program in front still
+  gets them too, so pick keys it doesn't use (Ctrl + Shift + a letter).
+- On Mac / Linux both print one warning and do nothing, so the program still runs.
+
 ### Mouse pointer (Cursor)
 ```python
 Cursor.set("crosshair")                       # in init_pygame(): a built-in pointer
@@ -1071,6 +1110,11 @@ often trip students up. Everything here is deliberate.
 | Font files | can't load a `.ttf` directly - the font must be installed on the computer | `font_name="assets/fonts/my.ttf"`, or `add_font("pixel", "assets/fonts/my.ttf")` then `font_name="pixel"` | games are copied between computers, and school computers have different fonts |
 | A font that isn't installed | silently swaps in another font | the same swap, but a warning (once) says which font and how to fix it | students can't see why their font "doesn't work" |
 | Bold / italic / underline | packed into a tuple with the name and size: `font=("Arial", 12, "bold italic")` | its own option next to `font_name` and `font_size`: `font_style="bold italic"` | easier to read, and `config(font_style="bold")` changes only the style |
+| See-through / always-on-top window | string flags: `root.wm_attributes("-transparentcolor", "#010101")`, `"-topmost"` - a typo silently does nothing | `AppWindow(transparent_color=(1, 1, 1), topmost=True)` - normal options, the same `(r, g, b)` colours as everything else, and a wrong name gives an error | no silent typos |
+| Dragging a window with no title bar | bind `<Button-1>` and `<B1-Motion>` and do the maths yourself | `AppWindow(draggable=True, on_moved=f)` | it doesn't shake, and one option does it |
+| Hotkeys while another program is in front | not possible (`bind` only works when your window is in front) | `GlobalKeys()`, with the same methods as `KeyboardInput` (Windows only) | an overlay can be controlled from any program |
+| Text too long for its space | only `wraplength` (wrap onto more lines) | `max_width=` with `overflow="shrink"` (smaller font), `"cut"` ("...") or `"wrap"`; `wraplength=` also works | titles of any length fit on one line |
+| Changing a Label's text smoothly | not possible | `Label(..., fade_ms=400)` cross-fades the old and new text | e.g. a "now playing" title that fades to the next song |
 | Going back to idle after an attack | (pygame) check every frame whether the animation has ended | `play_once("attack", then="idle")`, `on_finish=`, `animator.busy` | less code in `update()` |
 
 **Things tkinter has that this library doesn't (yet):** multi-line text
@@ -1224,6 +1268,20 @@ Everything here is **added** - code written for v1.0 still works the same.
   silently replaced and a font file path was ignored). New font
   `examples/assets/fonts/PressStart2P.ttf` (SIL Open Font License, see `OFL.txt`
   next to it), new example `font_example.py`, new test `test_fonts.py`.
+- New `AppWindow` (Windows only): `transparent_color=` makes one colour
+  see-through, `topmost=True` keeps the window on top, `draggable=True` /
+  `on_moved=` drag it with the mouse; `move(x, y)`, `get_position()`,
+  `config()`, `cget()`. New `GlobalKeys` (Windows only): hotkeys that work
+  while another program is in front, with `bind(name, *keys, ctrl=, shift=,
+  alt=)`, `update(tick)`, `is_pressed`, `was_pressed`, `was_released`,
+  `held_time`, `any_pressed`. On other computers both print one warning and do
+  nothing. They use `ctypes`, which comes with Python (nothing new to install).
+- `Label(max_width=..., overflow="shrink" / "cut" / "wrap", min_font_size=10,
+  wraplength=..., fade_ms=...)` - the last keywords, all off by default, so v1.0
+  Labels look and measure exactly the same. With F1 on, a Label with
+  `max_width` shows its box.
+- New examples `overlay_window_example.py` and `label_overflow_example.py`, new
+  test `test_window_hotkeys_label.py`.
 
 ## Example art
 

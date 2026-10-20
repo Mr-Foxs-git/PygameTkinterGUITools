@@ -1345,6 +1345,90 @@ def _(s):
             font_style="underline").draw(s)
 
 
+# ======================================================================
+# Long text, AppWindow and GlobalKeys (overlays like a DJ "now playing")
+# ======================================================================
+SONG = "A Really Long Song Title (Extended Club Mix)"
+
+
+@shot("label_overflow", 640, 420)
+def _(s):
+    edge = 150 + 420
+    pg.draw.line(s, (90, 90, 90), (edge, 10), (edge, 340))
+    note(s, "max_width=420", edge - 115, 345, 15, colour=(150, 200, 255))
+    rows = [("shrink", 20), ("cut", 105), ("wrap", 190)]
+    for mode, y in rows:
+        note(s, f'overflow="{mode}"', 10, y + 12, 15, colour=(255, 220, 0))
+        g.Label(150, y, SONG, font_size=40, outline=2, max_width=420,
+                overflow=mode).draw(s)
+    # fade_ms, frozen half way
+    use_fake_clock()
+    try:
+        fake_clock[0] = 0
+        fader = g.Label(230, 365, "Old Song", font_size=36, outline=2, fade_ms=400)
+        fader.config(text="New Song")
+        fake_clock[0] = 200
+        fader.draw(s)
+    finally:
+        use_fake_clock(False)
+    note(s, "fade_ms=400 (half way)", 10, 375, 15, colour=(255, 220, 0))
+
+
+@shot("overlay_window", 760, 400, bg=(40, 60, 90))
+def _(s):
+    # A pretend DJ program behind the overlay
+    pg.draw.rect(s, (25, 25, 30), (30, 30, 700, 340), border_radius=8)
+    pg.draw.rect(s, (60, 60, 70), (30, 30, 700, 34), border_top_left_radius=8,
+                 border_top_right_radius=8)
+    text(s, "DJ program", 44, 36, 18)
+    for deck_x, colour in ((60, (0, 160, 255)), (400, (255, 90, 60))):
+        pg.draw.circle(s, (50, 50, 60), (deck_x + 130, 230), 95)
+        pg.draw.circle(s, colour, (deck_x + 130, 230), 95, 4)
+        for i in range(0, 300, 6):
+            h = 10 + (i * 37) % 30
+            pg.draw.line(s, colour, (deck_x + i // 2 + 55, 100 - h // 2),
+                         (deck_x + i // 2 + 55, 100 + h // 2))
+    # The overlay: drawn on (1, 1, 1), then that colour is made see-through
+    # (this is what transparent_color does to the real window)
+    overlay = pg.Surface((700, 160))
+    overlay.fill((1, 1, 1))
+    g.Label(350, 60, SONG, font_size=56, outline=4, center=True,
+            max_width=660).draw(overlay)
+    g.Label(350, 120, "Somebody Famous", font_size=36, fg=(255, 210, 0), outline=3,
+            center=True).draw(overlay)
+    overlay.set_colorkey((1, 1, 1))
+    s.blit(overlay, (30, 150))
+    pg.draw.rect(s, (255, 220, 0), (30, 150, 700, 160), 1)
+    note(s, "AppWindow(transparent_color=(1, 1, 1), topmost=True, draggable=True)",
+          40, 330, 15, colour=(255, 220, 0))
+    note(s, "the yellow box is the window - only the text shows", 40, 355, 15)
+
+
+@shot("diagram_global_keys", 760, 260, bg=(245, 245, 245))
+def _(s):
+    dark, blue, green = (40, 40, 40), (40, 110, 200), (40, 150, 70)
+
+    def box(x, y, w, h, words, colour, sub=None):
+        pg.draw.rect(s, colour, (x, y, w, h), border_radius=10)
+        text(s, words, x + w // 2, y + (h // 2 if sub is None else h // 2 - 12), 20,
+             (255, 255, 255), center=True, bold=True)
+        if sub:
+            text(s, sub, x + w // 2, y + h // 2 + 14, 15, (255, 255, 255), center=True)
+
+    box(20, 90, 150, 80, "Keyboard", (90, 90, 90), "Ctrl+Shift+O")
+    box(270, 90, 160, 80, "Windows", blue)
+    box(560, 20, 180, 80, "DJ program", (120, 120, 130), "(in front)")
+    box(560, 160, 180, 80, "Your program", green, "GlobalKeys")
+    arrow(s, (170, 130), (268, 130), dark)
+    arrow(s, (430, 115), (558, 65), dark)
+    arrow(s, (430, 145), (558, 195), dark)
+    text(s, "still gets the key", 430, 40, 15, dark)
+    text(s, "hotkeys.update(tick) asks Windows:", 270, 205, 15, dark)
+    text(s, '"is Ctrl+Shift+O held?"', 270, 225, 15, dark)
+    text(s, "KeyboardInput only hears keys when", 20, 20, 15, (180, 40, 40))
+    text(s, "YOUR window is in front.", 20, 40, 15, (180, 40, 40))
+
+
 print()
 print(f"Made {len(made)} pictures in {OUT}")
 if failed:

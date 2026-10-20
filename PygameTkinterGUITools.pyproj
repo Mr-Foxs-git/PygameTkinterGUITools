@@ -4,7 +4,7 @@
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>f455a13a-f7b3-42d7-99ec-a801e987b2df</ProjectGuid>
     <ProjectHome>.</ProjectHome>
-    <StartupFile>examples\cursor_example.py</StartupFile>
+    <StartupFile>examples\tiled_example.py</StartupFile>
     <SearchPath>
     </SearchPath>
     <WorkingDirectory>.</WorkingDirectory>
@@ -31,6 +31,9 @@
     <Compile Include="examples\camera_example.py" />
     <Compile Include="examples\frame_example.py" />
     <Compile Include="examples\label_example.py" />
+    <Compile Include="examples\label_overflow_example.py" />
+    <Compile Include="examples\overlay_window_example.py" />
+    <Compile Include="tests\test_window_hotkeys_label.py" />
     <Compile Include="examples\popup_example.py" />
     <Compile Include="examples\sprite_example.py" />
     <Compile Include="examples\textbox_example.py" />

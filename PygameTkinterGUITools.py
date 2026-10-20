@@ -16,6 +16,8 @@ GUI widgets work like tkinter / ttk:
 Game helpers: Animator, SpriteObject, Camera, ZoomCamera, TiledMap, World,
 JoystickManager, KeyboardInput, MouseInput, Grid, DragObject, DragGroup,
 Tooltip.
+Windows extras: AppWindow (see-through, always on top, drag to move),
+GlobalKeys (hotkeys that work while another program is in front).
 Movement: Path, PathFollower, Patrol, NavGrid, Chaser, line_of_sight,
 TopDownBody, PlatformerBody, MovingPlatform.
 Game structure: Scenes, Scene, after, after_repeat, after_cancel, Countdown,
@@ -44,6 +46,7 @@ Colour options use the US spelling "color" but "colour" also works,
 e.g. border_color= or border_colour=.
 Options you leave out come from the Style (see the Style class).
 """
+import sys
 import pygame as pg
 
 # Some common colours
@@ -1015,6 +1018,23 @@ class Label(Widget):
         justify      - "left", "center" or "right": how the lines line up
                        when the text has more than one line
 
+    Long text (e.g. a song title that might not fit):
+        max_width    - the widest the text may be, in pixels (None = no limit)
+        overflow     - what to do when the text is wider than max_width:
+                       "shrink" (the default) makes the font smaller until it fits,
+                       "cut" ends the text with "...",
+                       "wrap" moves words onto more lines
+        min_font_size - the smallest "shrink" will go (default 10). Text that
+                       still doesn't fit is cut with "...".
+                       While shrunk, the label stays as tall as the full-size
+                       text, so the things below it don't jump up and down.
+        wraplength   - the tkinter name: wraplength=300 is the same as
+                       max_width=300, overflow="wrap"
+
+    Changing text smoothly:
+        fade_ms      - e.g. 400: when the text changes, the old text fades out
+                       while the new text fades in (0 = change straight away)
+
     "\n" in the text starts a new line, like tkinter.
 
     Example:
@@ -1022,6 +1042,8 @@ class Label(Widget):
         score.config(text="Score: 10")
         title = Label(20, 60, "Level 1", font_size=48, outline=3)
         help_text = Label(20, 120, "Arrows to move\nSpace to jump", justify="center")
+        song = Label(450, 60, title, font_size=48, center=True,
+                     max_width=820, overflow="shrink", fade_ms=400)
     """
 
     def __init__(self, x, y=0, text="", textvariable=None, fg=None, bg=None,
@@ -1029,7 +1051,9 @@ class Label(Widget):
                  center=False, visible=True, style=None,
                  outline=0, outline_color=None, outline_colour=None,
                  shadow=False, shadow_offset=(2, 2), shadow_color=None,
-                 shadow_colour=None, justify="left", cursor=None, font_style=None):
+                 shadow_colour=None, justify="left", cursor=None, font_style=None,
+                 max_width=None, overflow=None, min_font_size=10, wraplength=None,
+                 fade_ms=0):
         super().__init__(x, y, center=center, visible=visible, style=style)
         self.cursor = cursor
         self.text = text
@@ -1046,16 +1070,85 @@ class Label(Widget):
         self.shadow_offset = shadow_offset
         self.shadow_color = _pick(shadow_color, shadow_colour)
         self.justify = justify
+        self.max_width = max_width
+        self.overflow = overflow
+        self.min_font_size = min_font_size
+        self.wraplength = wraplength
+        self.fade_ms = fade_ms
         self._picture = None         # the drawn text, kept until something changes
         self._picture_key = None
+        self._old_picture = None     # the old text while fade_ms is fading it out
+        self._fade_start = 0
         self._refresh()
 
     def _get_text(self):
         return str(self.textvariable.get() if self.textvariable else self.text)
 
     def _is_plain(self, text):
-        """One line, no outline, no shadow: drawn exactly like v1.0."""
-        return "\n" not in text and not self.outline and not self.shadow
+        """One line, no outline, no shadow, no limit: drawn exactly like v1.0."""
+        return ("\n" not in text and not self.outline and not self.shadow
+                and self._limit() is None and not self.fade_ms)
+
+    def _limit(self):
+        """(width, "shrink" / "cut" / "wrap") if the text has a width limit, else None."""
+        if self.max_width:
+            overflow = self.overflow or "shrink"
+            if overflow not in ("shrink", "cut", "wrap"):
+                raise ValueError(f"overflow='{overflow}' - use \"shrink\", \"cut\" or \"wrap\"")
+            return self.max_width, overflow
+        if self.wraplength:                      # tkinter's way of saying "wrap"
+            return self.wraplength, "wrap"
+        return None
+
+    def _fit_lines(self, lines, room):
+        """
+        Make the lines fit in `room` pixels (see max_width / overflow).
+        Returns (font, lines): the font may be smaller for "shrink".
+        """
+        font = self._font()
+        width, overflow = self._limit()
+
+        def widest(f):
+            return max(f.size(line)[0] for line in lines)
+
+        if overflow == "shrink" and widest(font) > room:
+            # Try smaller sizes (halving the range each time, so it's quick)
+            low, high = self.min_font_size, self.cget("font_size") - 1
+            best = None
+            while low <= high:
+                size = (low + high) // 2
+                smaller = get_font(self.cget("font_name"), size, self.cget("font_style"))
+                if widest(smaller) <= room:
+                    best, low = smaller, size + 1
+                else:
+                    high = size - 1
+            if best is None:
+                font = get_font(self.cget("font_name"), self.min_font_size,
+                                self.cget("font_style"))
+                words = self._get_text()
+                words = words if len(words) <= 30 else words[:30] + "..."
+                _warn_once(f"Label '{words}' is too long for max_width={width}, "
+                           f"even at min_font_size={self.min_font_size} - it ends in \"...\"")
+                lines = [_fit_text(font, line, room) for line in lines]
+            else:
+                font = best
+        elif overflow == "cut":
+            lines = [_fit_text(font, line, room) for line in lines]
+        elif overflow == "wrap":
+            wrapped = []
+            for paragraph in lines:            # the same rule as Message
+                line = ""
+                for word in paragraph.split(" "):
+                    attempt = word if not line else line + " " + word
+                    if font.size(attempt)[0] <= room or not line:
+                        line = attempt
+                    else:
+                        wrapped.append(line)
+                        line = word
+                wrapped.append(line)
+            # One word longer than the whole line is cut with "..."
+            lines = [_fit_text(font, line, room) for line in wrapped]
+        return font, lines
 
     def _refresh(self):
         if self.image is not None:
@@ -1075,21 +1168,36 @@ class Label(Widget):
         key = (self._get_text(), self.cget("fg"), self.cget("font_name"),
                self.cget("font_size"), self.cget("font_style"), self.outline, self.cget("outline_color"),
                self.shadow, tuple(self.shadow_offset), self.cget("shadow_color"),
-               self.justify)
+               self.justify, self._limit(), self.min_font_size)
         if key == self._picture_key:
             return self._picture
+        # fade_ms: keep the old text so draw() can fade it out
+        if self.fade_ms and self._picture is not None and key[0] != self._picture_key[0]:
+            self._old_picture = self._picture
+            self._fade_start = pg.time.get_ticks()
 
         lines = self._get_text().split("\n")
-        line_height = font.get_linesize()
-        widths = [font.size(line)[0] for line in lines]
         edge = self.outline                       # room for the outline on each side
         shadow_x, shadow_y = self.shadow_offset if self.shadow else (0, 0)
+        full_height = None
+        if self._limit() is not None:
+            # max_width counts the outline and shadow too
+            room = max(1, self._limit()[0] - 2 * edge - abs(shadow_x))
+            full_height = font.get_linesize() * (len(lines) - 1) + font.get_height()
+            font, lines = self._fit_lines(lines, room)
+        line_height = font.get_linesize()
+        widths = [font.size(line)[0] for line in lines]
+        text_height = line_height * (len(lines) - 1) + font.get_height()
+        # A shrunk label stays as tall as the full-size text (the text sits in the middle)
+        extra = 0
+        if full_height is not None and self._limit()[1] == "shrink" and full_height > text_height:
+            extra = full_height - text_height
         width = max(widths) + 2 * edge + abs(shadow_x)
-        height = line_height * (len(lines) - 1) + font.get_height() + 2 * edge + abs(shadow_y)
+        height = text_height + extra + 2 * edge + abs(shadow_y)
         picture = pg.Surface((max(1, width), max(1, height)), pg.SRCALPHA)
         # Where the text itself goes (the shadow can stick out up or left too)
         left = edge + max(0, -shadow_x)
-        top = edge + max(0, -shadow_y)
+        top = edge + max(0, -shadow_y) + extra // 2
 
         for i, line in enumerate(lines):
             if self.justify == "center":
@@ -1129,8 +1237,44 @@ class Label(Widget):
             screen.blit(load_image(self.image), r)
         elif self._is_plain(self._get_text()):
             screen.blit(self._font().render(self._get_text(), True, self.cget("fg")), r)
+        elif self._old_picture is not None:
+            self._draw_fade(screen, r)
         else:
             screen.blit(self._text_picture(), r)
+        if Debug.on and self._limit() is not None:
+            self._draw_limit_debug(screen, r)
+
+    def _draw_fade(self, screen, r):
+        """fade_ms: the old text fades out while the new text fades in."""
+        t = (pg.time.get_ticks() - self._fade_start) / max(1, self.fade_ms)
+        new = self._text_picture()
+        if t >= 1:                                # finished
+            self._old_picture = None
+            screen.blit(new, r)
+            return
+        old = self._old_picture
+        old_rect = old.get_rect()
+        if self.center:
+            old_rect.center = r.center
+        else:
+            old_rect.topleft = r.topleft
+        old.set_alpha(int(255 * (1 - t)))
+        screen.blit(old, old_rect)
+        new.set_alpha(int(255 * t))
+        screen.blit(new, r)
+        new.set_alpha(255)                        # the kept picture goes back to solid
+
+    def _draw_limit_debug(self, screen, r):
+        """F1 debug view: a box showing max_width, and the overflow mode."""
+        width, overflow = self._limit()
+        box = pg.Rect(0, 0, width, r.height)
+        if self.center:
+            box.center = r.center
+        else:
+            box.topleft = r.topleft
+        pg.draw.rect(screen, (0, 220, 255), box, 1)
+        tag = get_font(None, 16).render(f"max_width {width} ({overflow})", True, (0, 220, 255))
+        screen.blit(tag, (box.x + 2, box.bottom + 1))
 
 
 # ================================
@@ -8281,6 +8425,376 @@ class MouseInput:
 
     def held_time(self, button):
         return max([self._held_ms.get(b, 0) for b in self._codes(button) if b in self._held] or [0])
+
+
+# ================================
+# AppWindow and GlobalKeys (Windows only)
+# ================================
+
+class _Windows:
+    """
+    The Windows functions that AppWindow and GlobalKeys need, set up once.
+    pygame can't make a window see-through or keep it on top, so we ask
+    Windows directly with ctypes (part of Python - nothing to install).
+
+    Every function gets its argument types (argtypes / restype) set here.
+    Without them, some calls quietly do nothing on 64-bit Python - which is
+    why this is hidden inside the library and not in your game.
+    """
+
+    user32 = None          # the Windows "user32" functions (None = not set up yet)
+    tried = False
+
+    @classmethod
+    def api(cls, who):
+        """Return user32, or None (with one warning) if this isn't Windows."""
+        if not cls.tried:
+            cls.tried = True
+            if sys.platform == "win32":
+                try:
+                    cls.user32 = cls._set_up()
+                except (OSError, AttributeError) as error:
+                    _warn_once(f"Couldn't use the Windows functions ({error})")
+        if cls.user32 is None:
+            _warn_once(f"{who} only works on Windows - on this computer it does "
+                       f"nothing (your program still runs).")
+        return cls.user32
+
+    @staticmethod
+    def _set_up():
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        long_ptr = ctypes.c_ssize_t               # 32 or 64 bits, like the Python
+        if ctypes.sizeof(ctypes.c_void_p) == 8:   # 64-bit Python
+            user32.get_style = user32.GetWindowLongPtrW
+            user32.set_style = user32.SetWindowLongPtrW
+        else:                                     # 32-bit Python
+            user32.get_style = user32.GetWindowLongW
+            user32.set_style = user32.SetWindowLongW
+        user32.get_style.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.get_style.restype = long_ptr
+        user32.set_style.argtypes = [wintypes.HWND, ctypes.c_int, long_ptr]
+        user32.set_style.restype = long_ptr
+        user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF,
+                                                      wintypes.BYTE, wintypes.DWORD]
+        user32.SetLayeredWindowAttributes.restype = wintypes.BOOL
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                        wintypes.UINT]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
+        user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+        user32.GetCursorPos.restype = wintypes.BOOL
+        user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+        user32.GetAsyncKeyState.restype = ctypes.c_short
+        # "On top" and "not on top" are special window handles: -1 and -2
+        user32.HWND_TOPMOST = wintypes.HWND(-1)
+        user32.HWND_NOTOPMOST = wintypes.HWND(-2)
+        user32.make_rect = wintypes.RECT
+        user32.make_point = wintypes.POINT
+        user32.ref = ctypes.byref
+        return user32
+
+
+class AppWindow:
+    """
+    Makes your pygame window see-through, keeps it on top of other windows,
+    and lets you drag it with the mouse. Good for overlays, like a "now
+    playing" display on top of a DJ program. (Windows only - on Mac / Linux
+    it prints one warning and does nothing.)
+
+        screen = pg.display.set_mode((900, 420), pg.NOFRAME)   # no title bar
+        window = AppWindow(transparent_color=(1, 1, 1), topmost=True,
+                           draggable=True, on_moved=save_position)
+        window.handle_event(event)        # in handle_inputs() (for dragging)
+        screen.fill((1, 1, 1))            # every pixel this colour is see-through
+
+    Make it AFTER pg.display.set_mode(). pg.NOFRAME is the same as
+    tkinter's root.overrideredirect(True).
+
+    Options (also work with config()):
+        transparent_color - every pixel exactly this colour becomes see-through
+                            (None = nothing is see-through). Use a colour you
+                            don't draw with, like (1, 1, 1) - not black, or
+                            your black outlines vanish too.
+        topmost           - True keeps the window on top of every other window
+        draggable         - True: press the mouse on anything you drew and drag
+                            to move the window
+        on_moved          - a function to run after you drag the window (e.g.
+                            to save where it is with save_data)
+
+    Methods:
+        config(option=value), cget("option")
+        move(x, y)              - put the window's top-left at (x, y) on the screen
+        get_position()          - (x, y) of the window's top-left on the screen
+
+    Good to know:
+        - See-through is all-or-nothing for each pixel. Use outline= on your
+          Labels, not shadow= (a half see-through shadow shows as dark grey).
+        - Clicks on see-through pixels go to the window underneath.
+    """
+
+    def __init__(self, transparent_color=None, topmost=False, draggable=False,
+                 on_moved=None, transparent_colour=None):
+        if not pg.display.get_init() or pg.display.get_surface() is None:
+            raise RuntimeError(
+                f"\n\n  >>> The mistake is in YOUR code: {_your_code()}\n"
+                f"  Make the window first with pg.display.set_mode(...), "
+                f"then make the AppWindow.\n")
+        self.transparent_color = _pick(transparent_color, transparent_colour)
+        self.topmost = topmost
+        self.draggable = draggable
+        self.on_moved = on_moved
+        self._grab = None            # while dragging: where the mouse holds the window
+        self._moved = False
+        self._hwnd = None            # Windows' number for our window
+        self._user32 = _Windows.api("AppWindow")
+        if self._user32 is not None:
+            self._hwnd = pg.display.get_wm_info().get("window")
+        self._apply()
+
+    # ---- options ----
+    def config(self, **options):
+        """Change options, e.g. window.config(topmost=False)."""
+        for name, value in options.items():
+            name = name.replace("colour", "color")
+            if name not in ("transparent_color", "topmost", "draggable", "on_moved"):
+                raise ValueError(f"AppWindow has no option '{name}'. Options are: "
+                                 f"transparent_color, topmost, draggable, on_moved")
+            setattr(self, name, value)
+        self._apply()
+
+    configure = config
+
+    def cget(self, option):
+        return getattr(self, option.replace("colour", "color"))
+
+    def _apply(self):
+        """Tell Windows about transparent_color and topmost."""
+        if self._hwnd is None:
+            return
+        user32 = self._user32
+        GWL_EXSTYLE, WS_EX_LAYERED, LWA_COLORKEY = -20, 0x80000, 0x1
+        style = user32.get_style(self._hwnd, GWL_EXSTYLE)
+        if self.transparent_color is not None:
+            colour = pg.Color(self.transparent_color)     # (1, 1, 1) or "#010101"
+            if (colour.r, colour.g, colour.b) == (0, 0, 0):
+                _warn_once("AppWindow: transparent_color is black, so black outlines "
+                           "and black text will be see-through too. Try (1, 1, 1).")
+            user32.set_style(self._hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED)
+            # Windows writes colours backwards: 0xBBGGRR
+            colorref = colour.r | (colour.g << 8) | (colour.b << 16)
+            if not user32.SetLayeredWindowAttributes(self._hwnd, colorref, 0, LWA_COLORKEY):
+                _warn_once("AppWindow: Windows wouldn't make the window see-through.")
+        elif style & WS_EX_LAYERED:
+            user32.set_style(self._hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED)
+
+        SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = 0x1, 0x2, 0x10
+        after = user32.HWND_TOPMOST if self.topmost else user32.HWND_NOTOPMOST
+        if not user32.SetWindowPos(self._hwnd, after, 0, 0, 0, 0,
+                                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE):
+            _warn_once("AppWindow: Windows wouldn't change 'topmost'.")
+
+    # ---- position ----
+    def move(self, x, y):
+        """Put the window's top-left corner at (x, y) on the screen."""
+        if self._hwnd is None:
+            return
+        SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
+        self._user32.SetWindowPos(self._hwnd, None, int(x), int(y), 0, 0,
+                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+
+    def get_position(self):
+        """(x, y) of the window's top-left corner on the screen."""
+        if self._hwnd is None:
+            return (0, 0)
+        rect = self._user32.make_rect()
+        self._user32.GetWindowRect(self._hwnd, self._user32.ref(rect))
+        return (rect.left, rect.top)
+
+    def _mouse_on_screen(self):
+        """
+        Where the mouse is on the whole screen. (pygame's mouse position is
+        measured from the window - but the window moves while we drag it,
+        which would make it shake.)
+        """
+        point = self._user32.make_point()
+        self._user32.GetCursorPos(self._user32.ref(point))
+        return (point.x, point.y)
+
+    # ---- dragging ----
+    def handle_event(self, event):
+        """
+        Call this for every event in handle_inputs() (after your Buttons, so
+        clicking a Button doesn't drag). Returns True while dragging.
+        """
+        if not self.draggable or self._hwnd is None:
+            return False
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_x, mouse_y = self._mouse_on_screen()
+            window_x, window_y = self.get_position()
+            self._grab = (mouse_x - window_x, mouse_y - window_y)
+            self._moved = False
+            return True
+        if event.type == pg.MOUSEMOTION and self._grab is not None:
+            mouse_x, mouse_y = self._mouse_on_screen()
+            self.move(mouse_x - self._grab[0], mouse_y - self._grab[1])
+            self._moved = True
+            return True
+        if self._grab is not None and (
+                (event.type == pg.MOUSEBUTTONUP and event.button == 1)
+                or event.type == getattr(pg, "WINDOWFOCUSLOST", -1)):
+            self._grab = None
+            if self._moved and self.on_moved is not None:
+                self.on_moved()
+            return True
+        return False
+
+    @property
+    def dragging(self):
+        """True while the window is being dragged."""
+        return self._grab is not None
+
+
+class GlobalKeys:
+    """
+    Hotkeys that work even when ANOTHER program is in front (e.g. a DJ
+    program). pygame only sees keys when its own window is chosen, so this
+    asks Windows instead. Same methods as KeyboardInput. (Windows only - on
+    Mac / Linux it prints one warning and the keys are never pressed.)
+
+        hotkeys = GlobalKeys()
+        hotkeys.bind("toggle", pg.K_F11)
+        hotkeys.bind("next", "o", ctrl=True, shift=True)   # Ctrl + Shift + O
+
+        hotkeys.update(tick)                 # at the START of update(tick)
+        if hotkeys.was_pressed("toggle"):    # True for ONE frame
+            ...
+
+    It only checks the keys you bind (it never records typing), and it does
+    not stop the other program getting the key too. So choose keys the other
+    program doesn't use, like Ctrl + Shift + a letter.
+
+    ctrl / shift / alt = True means that key must be held as well.
+    Leaving them out means they don't matter.
+
+    It works when your own window is chosen too, so don't bind the same key
+    in KeyboardInput as well, or it will happen twice.
+    """
+
+    # pygame key -> Windows key number, for keys that aren't letters or digits
+    _WINDOWS_KEYS = {
+        pg.K_SPACE: 0x20, pg.K_RETURN: 0x0D, pg.K_ESCAPE: 0x1B, pg.K_TAB: 0x09,
+        pg.K_BACKSPACE: 0x08, pg.K_LEFT: 0x25, pg.K_UP: 0x26, pg.K_RIGHT: 0x27,
+        pg.K_DOWN: 0x28, pg.K_INSERT: 0x2D, pg.K_DELETE: 0x2E, pg.K_HOME: 0x24,
+        pg.K_END: 0x23, pg.K_PAGEUP: 0x21, pg.K_PAGEDOWN: 0x22, pg.K_PAUSE: 0x13,
+        pg.K_PRINTSCREEN: 0x2C, pg.K_SCROLLLOCK: 0x91,
+        pg.K_MINUS: 0xBD, pg.K_EQUALS: 0xBB, pg.K_COMMA: 0xBC, pg.K_PERIOD: 0xBE,
+        pg.K_SLASH: 0xBF, pg.K_SEMICOLON: 0xBA, pg.K_LEFTBRACKET: 0xDB,
+        pg.K_RIGHTBRACKET: 0xDD, pg.K_BACKSLASH: 0xDC, pg.K_QUOTE: 0xDE,
+        pg.K_BACKQUOTE: 0xC0,
+        pg.K_LSHIFT: 0xA0, pg.K_RSHIFT: 0xA1, pg.K_LCTRL: 0xA2, pg.K_RCTRL: 0xA3,
+        pg.K_LALT: 0xA4, pg.K_RALT: 0xA5,
+        pg.K_KP_MULTIPLY: 0x6A, pg.K_KP_PLUS: 0x6B, pg.K_KP_MINUS: 0x6D,
+        pg.K_KP_PERIOD: 0x6E, pg.K_KP_DIVIDE: 0x6F, pg.K_KP_ENTER: 0x0D,
+    }
+    _CTRL, _SHIFT, _ALT = 0x11, 0x10, 0x12          # either Ctrl / Shift / Alt
+
+    def __init__(self):
+        self.binds = {}          # name -> list of (key, ctrl, shift, alt)
+        self._held = set()       # names held now
+        self._pressed = set()    # names pressed this frame
+        self._released = set()   # names let go this frame
+        self._held_ms = {}
+        self._user32 = _Windows.api("GlobalKeys")
+
+    def bind(self, name, *keys, ctrl=False, shift=False, alt=False):
+        """
+        Give one or more keys a name, e.g. bind("toggle", pg.K_F11) or
+        bind("next", "o", ctrl=True, shift=True).
+        """
+        if not keys:
+            raise ValueError(f"bind('{name}') needs a key, e.g. bind('{name}', pg.K_F11)")
+        self.binds[name] = [(self._windows_key(key), ctrl, shift, alt) for key in keys]
+
+    @classmethod
+    def _windows_key(cls, key):
+        """Turn a pygame key (pg.K_o) or key name ("o", "f11") into Windows' number."""
+        code = KeyboardInput._key_code(key)
+        if pg.K_a <= code <= pg.K_z:                  # letters: Windows uses capitals
+            return ord(chr(code).upper())
+        if pg.K_0 <= code <= pg.K_9:
+            return code
+        if pg.K_F1 <= code <= pg.K_F12:
+            return 0x70 + code - pg.K_F1
+        if pg.K_F13 <= code <= pg.K_F15:
+            return 0x7C + code - pg.K_F13
+        number_pad = [pg.K_KP0, pg.K_KP1, pg.K_KP2, pg.K_KP3, pg.K_KP4,
+                      pg.K_KP5, pg.K_KP6, pg.K_KP7, pg.K_KP8, pg.K_KP9]
+        if code in number_pad:                        # number pad 0 - 9
+            return 0x60 + number_pad.index(code)
+        if code in cls._WINDOWS_KEYS:
+            return cls._WINDOWS_KEYS[code]
+        raise ValueError(f"GlobalKeys can't use the key {pg.key.name(code)!r}. "
+                         f"Try a letter, a number, F1 - F15 or an arrow key.")
+
+    def _key_state(self, windows_key):
+        """True if Windows says the key is held down right now."""
+        if self._user32 is None:
+            return False
+        return bool(self._user32.GetAsyncKeyState(windows_key) & 0x8000)
+
+    def _check(self, name):
+        if name not in self.binds:
+            raise ValueError(f"GlobalKeys has no key called '{name}'. "
+                             f"Use bind('{name}', key) first.")
+
+    def handle_event(self, event):
+        """Does nothing (GlobalKeys asks Windows instead). Here so it matches KeyboardInput."""
+        return False
+
+    def update(self, tick=0):
+        """Call this once per frame, at the START of update(tick)."""
+        held_now = set()
+        for name, combos in self.binds.items():
+            for key, ctrl, shift, alt in combos:
+                if (self._key_state(key)
+                        and (not ctrl or self._key_state(self._CTRL))
+                        and (not shift or self._key_state(self._SHIFT))
+                        and (not alt or self._key_state(self._ALT))):
+                    held_now.add(name)
+                    break
+        self._pressed = held_now - self._held
+        self._released = self._held - held_now
+        self._held = held_now
+        for name in held_now:
+            self._held_ms[name] = 0 if name in self._pressed else self._held_ms.get(name, 0) + tick
+
+    def is_pressed(self, name):
+        """True every frame while the key is held."""
+        self._check(name)
+        return name in self._held
+
+    def was_pressed(self, name):
+        """True for one frame only, when the key goes down."""
+        self._check(name)
+        return name in self._pressed
+
+    def was_released(self, name):
+        """True for one frame only, when the key comes up."""
+        self._check(name)
+        return name in self._released
+
+    def held_time(self, name):
+        """How long (milliseconds) the key has been held, or 0."""
+        self._check(name)
+        return self._held_ms.get(name, 0) if name in self._held else 0
+
+    def any_pressed(self):
+        """True on the frame any bound key is pressed."""
+        return bool(self._pressed)
 
 
 # ================================
