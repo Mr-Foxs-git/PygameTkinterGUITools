@@ -255,6 +255,88 @@ def _pick(*values):
     return None
 
 
+def _lighter(colour, amount=0.5):
+    """A lighter version of a colour: amount 0 = the same, 1 = white."""
+    r, g, b = pg.Color(colour)[:3]
+    return (round(r + (255 - r) * amount), round(g + (255 - g) * amount),
+            round(b + (255 - b) * amount))
+
+
+def _darker(colour, amount=0.5):
+    """A darker version of a colour: amount 0 = the same, 1 = black."""
+    r, g, b = pg.Color(colour)[:3]
+    return (round(r * (1 - amount)), round(g * (1 - amount)), round(b * (1 - amount)))
+
+
+# The 3D border looks, with tkinter's names
+RELIEFS = ("flat", "raised", "sunken", "groove", "ridge", "solid")
+
+
+def _bevel(screen, rect, base, relief, width, radius=0):
+    """
+    Draw a 3D border (like tkinter's relief) just inside rect.
+    The edge colours are made from base: a light edge where the light hits
+    (top and left) and a dark edge in the shadow (bottom and right).
+        raised - sticks out      sunken - pushed in
+        groove - a cut line      ridge  - a raised line
+        solid  - a plain dark border      flat - nothing
+    """
+    if relief not in RELIEFS:
+        raise ValueError(f"relief must be one of {', '.join(RELIEFS)} (not '{relief}')")
+    if relief == "flat" or width <= 0 or base is None:
+        return
+    if relief == "solid":
+        pg.draw.rect(screen, _darker(base, 0.6), rect, width, border_radius=radius)
+        return
+    if relief in ("groove", "ridge"):
+        # Two thin bevels, one inside the other: groove = sunken then raised
+        half = max(1, width // 2)
+        outer, inner = ("sunken", "raised") if relief == "groove" else ("raised", "sunken")
+        _bevel(screen, rect, base, outer, half, radius)
+        _bevel(screen, rect.inflate(-2 * half, -2 * half), base, inner, width - half,
+               max(0, radius - half))
+        return
+
+    light, dark = _lighter(base, 0.6), _darker(base, 0.45)
+    if relief == "sunken":
+        light, dark = dark, light            # pushed in: the shadow is at the top
+    if radius <= 0:
+        # Square corners: one line of each colour per pixel of border
+        left, top = rect.left, rect.top
+        right, bottom = rect.right - 1, rect.bottom - 1
+        for i in range(width):
+            pg.draw.line(screen, light, (left + i, top + i), (right - i, top + i))
+            pg.draw.line(screen, light, (left + i, top + i), (left + i, bottom - i))
+            pg.draw.line(screen, dark, (left + i, bottom - i), (right - i, bottom - i))
+            pg.draw.line(screen, dark, (right - i, top + i), (right - i, bottom - i))
+    else:
+        # Round corners: a dark box, a light box moved up-left over it, then
+        # cut out the middle so only the edge is left
+        edge = pg.Surface(rect.size, pg.SRCALPHA)
+        whole = edge.get_rect()
+        pg.draw.rect(edge, dark, whole, border_radius=radius)
+        pg.draw.rect(edge, light, whole.inflate(-width, -width).move(-width // 2, -width // 2),
+                     border_radius=radius)
+        pg.draw.rect(edge, (0, 0, 0, 0), whole.inflate(-2 * width, -2 * width),
+                     border_radius=max(0, radius - width))
+        screen.blit(edge, rect)
+
+
+def _soft_shadow(screen, rect, radius, colour, size, drop):
+    """
+    A soft, blurry shadow under rect (used by Button lift=True).
+    It is a few see-through boxes, each a little bigger and fainter.
+    size = how far the blur spreads, drop = how far down the shadow sits.
+    """
+    r, g, b, a = pg.Color(colour)
+    layer = pg.Surface((rect.width + size * 2, rect.height + size * 2), pg.SRCALPHA)
+    for i in range(size, -1, -1):            # biggest and faintest first
+        alpha = round(a * (size - i + 1) / (size + 1))
+        box = pg.Rect(size - i, size - i, rect.width + i * 2, rect.height + i * 2)
+        pg.draw.rect(layer, (r, g, b, alpha), box, border_radius=radius + i)
+    screen.blit(layer, (rect.x - size, rect.y - size + drop))
+
+
 def draw_text(screen, text, x, y, fg=WHITE, font_size=24, font_name=None,
               center=False, font_style=None):
     """
@@ -374,7 +456,20 @@ THEMES = {
         "Message": {"bg": None},
         "Button": {"fg": BLACK, "bg": (100, 150, 255), "hover_bg": (150, 200, 255),
                    "font_size": 30, "border_color": None,
-                   "shadow_color": (0, 0, 0, 100)},
+                   "shadow_color": (0, 0, 0, 100),
+                   "relief": "flat", "overrelief": None, "lift": False,
+                   "outline": False, "hover_fg": None, "hover_border_color": None},
+        # Ready-made button looks (copy and change them, or add your own):
+        #   Button(..., style="Modern.Button")
+        # They only set the look, so the colours still come from the theme.
+        "Classic.Button": {"fg": BLACK, "bg": (192, 192, 192), "hover_bg": "auto",
+                           "relief": "raised", "border_width": 3, "border_radius": 0},
+        "Modern.Button": {"hover_bg": "auto", "active_bg": "auto", "lift": True,
+                          "relief": "flat", "border_width": 0, "border_radius": 12},
+        "Outline.Button": {"outline": True, "active_bg": "auto", "relief": "flat",
+                           "border_width": 2, "border_radius": 10},
+        "Pill.Button": {"hover_bg": "auto", "active_bg": "auto", "relief": "flat",
+                        "border_width": 0, "border_radius": "pill"},
         "TextBox": {"fg": BLACK, "bg": (230, 230, 230), "border_color": (100, 100, 100),
                     "label_fg": WHITE, "placeholder_fg": (140, 140, 140)},
         "Checkbutton": {"bg": None, "box_bg": WHITE, "check_color": (40, 120, 220)},
@@ -387,7 +482,7 @@ THEMES = {
         "Progressbar": {"bar_color": (80, 200, 120), "border_color": (200, 200, 200),
                         "border_width": 2, "ghost_color": (250, 235, 170)},
         "Separator": {"fg": (150, 150, 150)},
-        "Frame": {"bg": (60, 60, 60), "border_width": 2},
+        "Frame": {"bg": (60, 60, 60), "border_width": 2, "relief": "flat"},
         "LabelFrame": {"bg": None, "border_width": 2},
         "Root": {"bg": None, "border_width": 0},
         "ScrolledFrame": {"bg": (50, 50, 60), "border_width": 2},
@@ -398,7 +493,8 @@ THEMES = {
         "Notebook": {"bg": (60, 60, 60), "tab_bg": (90, 90, 90), "border_width": 2},
         "Popup": {"fg": BLACK, "bg": (240, 240, 240), "border_color": BLACK,
                   "border_width": 2, "title_font_size": 24, "title_font_name": None,
-                  "title_font_style": None},
+                  "title_font_style": None,
+                  "relief": "flat"},
         "HeartsBar": {"heart_color": (220, 40, 60), "empty_color": (70, 70, 80),
                       "border_color": BLACK, "border_width": 2},
         "Dialogue": {"fg": WHITE, "bg": (30, 30, 45), "name_fg": (255, 210, 80),
@@ -492,6 +588,41 @@ THEMES = {
                      "border_color": (255, 230, 0), "border_width": 4,
                      "border_radius": 0, "font_size": 30},
     },
+    # Like old Windows / tkinter on Windows: grey, with raised 3D buttons that
+    # sink in when you press them. Looks best on a grey screen: (192, 192, 192).
+    "classic": {
+        ".": {"fg": BLACK, "bg": (192, 192, 192), "border_color": (128, 128, 128),
+              "border_width": 2, "border_radius": 0, "accent": (0, 0, 128),
+              "trough_color": (160, 160, 160), "focus_color": BLACK,
+              "select_bg": (0, 0, 128), "select_fg": WHITE,
+              "disabled_fg": (128, 128, 128)},
+        "Label": {"outline_color": WHITE},
+        "Button": {"fg": BLACK, "bg": (192, 192, 192), "hover_bg": "auto",
+                   "font_size": 26, "relief": "raised", "border_width": 3,
+                   "border_color": None},
+        "Outline.Button": {"border_color": (0, 0, 128)},   # navy, so it shows on grey
+        "Pill.Button": {"fg": WHITE, "bg": (0, 0, 128)},
+        "TextBox": {"fg": BLACK, "bg": WHITE, "border_color": (128, 128, 128),
+                    "label_fg": BLACK},
+        "Checkbutton": {"box_bg": WHITE, "check_color": BLACK},
+        "Radiobutton": {"box_bg": WHITE, "check_color": BLACK},
+        "Spinbox": {"fg": BLACK, "bg": WHITE, "button_bg": (192, 192, 192)},
+        "Listbox": {"fg": BLACK, "bg": WHITE},
+        "Combobox": {"fg": BLACK, "bg": WHITE},
+        "Progressbar": {"bar_color": (0, 0, 128), "border_color": (128, 128, 128)},
+        "Separator": {"fg": (128, 128, 128)},
+        "Frame": {"bg": (192, 192, 192), "relief": "raised"},
+        "LabelFrame": {"bg": None, "relief": "groove"},
+        "Root": {"relief": "flat"},
+        "ScrolledFrame": {"bg": WHITE, "relief": "sunken"},
+        "Table": {"fg": BLACK, "bg": WHITE, "heading_bg": (192, 192, 192)},
+        "Menu": {"fg": BLACK, "bg": (192, 192, 192), "border_color": (128, 128, 128)},
+        "Notebook": {"bg": (192, 192, 192), "tab_bg": (176, 176, 176)},
+        "Popup": {"fg": BLACK, "bg": (192, 192, 192), "border_color": BLACK,
+                  "relief": "raised"},
+        "Dialogue": {"fg": BLACK, "bg": (192, 192, 192), "name_fg": (0, 0, 128),
+                     "border_color": (128, 128, 128), "border_radius": 0},
+    },
 }
 
 
@@ -500,7 +631,7 @@ class Style:
     Sets the colours and fonts of every widget in one place (like ttk.Style).
 
         style = Style()
-        style.theme_use("dark")       # "light", "dark", "retro", "high_contrast"
+        style.theme_use("dark")       # "light", "dark", "retro", "high_contrast", "classic"
         style.configure("Button", bg=(200, 50, 50), border_radius=10)
         style.configure(".", font_name="Arial")          # "." = every widget
         style.configure("Danger.Button", bg=(255, 0, 0)) # a named style...
@@ -1508,12 +1639,37 @@ class Button(Widget):
                         (like tkinter). 0 = off. Needs button.update(tick)
                         (a Frame does that for you).
 
+    More looks (all optional - leave them out for the normal flat button):
+        relief        - a 3D border, like tkinter: "flat", "raised", "sunken",
+                        "groove", "ridge" or "solid". The edge colours are made
+                        from bg. While held, raised / solid sink in and
+                        groove / ridge swap over.
+                        With no border_width it uses 3 (tkinter shows nothing).
+        overrelief    - the relief while the mouse is over it, e.g.
+                        relief="flat", overrelief="raised" (a toolbar button)
+        hover_bg="auto", active_bg="auto" - a lighter / darker version of bg,
+                        so any colour of button lights up on hover
+        lift          - True: a soft shadow, and the button rises when the
+                        mouse is over it and sinks when pressed (modern look)
+        outline       - True: a "ghost" button - only the border and text, in
+                        the bg colour. It fills with bg when the mouse is over it.
+        border_radius="pill" - fully round ends, whatever the height
+        hover_fg      - text colour when the mouse is over it
+        hover_border_color - border colour when the mouse is over it
+        A button using any of these looks also goes a little darker while
+        held (if nothing else shows the press and active_bg isn't set).
+        Ready-made looks: style="Classic.Button", "Modern.Button",
+        "Outline.Button" or "Pill.Button".
+
     Example:
         def start_game():
             print("Starting!")
         start = Button(100, 100, 150, 50, "Start", command=start_game)
         plus = Button(100, 200, 50, 50, "+", command=add_one, sound="click.wav",
                       active_bg=(60, 100, 200), repeatdelay=400, repeatinterval=80)
+        old = Button(100, 300, 150, 50, "OK", relief="raised", bg=(192, 192, 192))
+        new = Button(100, 400, 150, 50, "Play", bg=(220, 60, 60), hover_bg="auto",
+                     lift=True, border_radius=12)
     """
 
     takes_focus = True
@@ -1527,7 +1683,9 @@ class Button(Widget):
                  shadow_color=None, shadow_colour=None,
                  center=False, visible=True, state="normal", style=None,
                  active_bg=None, active_image=None, sound=None,
-                 repeatdelay=0, repeatinterval=0, cursor=None, font_style=None):
+                 repeatdelay=0, repeatinterval=0, cursor=None, font_style=None,
+                 relief=None, overrelief=None, lift=None, outline=None, hover_fg=None,
+                 hover_border_color=None, hover_border_colour=None):
         super().__init__(x, y, width or 0, height or 0, center, visible, style, state)
         self.cursor = cursor
         self._given_size = (width, height)     # None = fit the text
@@ -1554,6 +1712,12 @@ class Button(Widget):
         self.sound = sound
         self.repeatdelay = repeatdelay
         self.repeatinterval = repeatinterval
+        self.relief = relief
+        self.overrelief = overrelief
+        self.lift = lift
+        self.outline = outline
+        self.hover_fg = hover_fg
+        self.hover_border_color = _pick(hover_border_color, hover_border_colour)
         self.pressed = False         # True while the mouse button is held down on it
         self._held_ms = 0            # how long it has been held (for repeat)
         self._next_repeat = 0
@@ -1588,6 +1752,39 @@ class Button(Widget):
             return True
         return False
 
+    def _relief_now(self, hovered, held):
+        """The relief to draw right now (overrelief on hover, sunken while held)."""
+        relief = self.cget("relief") or "flat"
+        if hovered and self.cget("overrelief"):
+            relief = self.cget("overrelief")
+        if held:
+            # Pressed in, like a real button (tkinter only does this for raised)
+            relief = {"raised": "sunken", "solid": "sunken",
+                      "groove": "ridge", "ridge": "groove"}.get(relief, relief)
+        return relief
+
+    def _new_look(self):
+        """True if the button uses any look added after v1.0 (relief, lift...)."""
+        return ((self.cget("relief") or "flat") != "flat" or bool(self.cget("overrelief"))
+                or bool(self.cget("lift")) or bool(self.cget("outline"))
+                or self.cget("border_radius") == "pill" or self.cget("hover_bg") == "auto"
+                or self.cget("hover_fg") is not None
+                or self.cget("hover_border_color") is not None)
+
+    def _colour_now(self, hovered, held):
+        """The button colour right now. "auto" = made from bg."""
+        bg = self.cget("bg")
+        colour = bg
+        if hovered and not self.cget("outline"):     # a ghost button fills with bg
+            colour = self.cget("hover_bg")
+            if colour == "auto":
+                colour = _lighter(bg, 0.3)
+        if held and self.cget("active_bg") is not None:
+            colour = self.cget("active_bg")
+            if colour == "auto":
+                colour = _darker(bg, 0.2)
+        return colour
+
     def draw(self, screen, offset=(0, 0)):
         if not self.visible:
             return
@@ -1597,12 +1794,32 @@ class Button(Widget):
         hovered = self.is_hovered(offset) or self.focused
         held = self.pressed and self.is_hovered(offset)
         radius = self.cget("border_radius") or 0
+        if radius == "pill":
+            radius = r.height // 2           # fully round ends
+        relief = self._relief_now(hovered, held)
+        border_width = self.cget("border_width") or 0
+        if relief != "flat" and border_width <= 0:
+            border_width = 3                 # tkinter shows nothing with bd=0
+        outline = self.cget("outline")
+        filled = not outline or hovered or held      # a ghost button is see-through
+
+        # lift=True: a soft shadow, and the button rises while the mouse is over it
+        face = r                             # where the button itself is drawn
+        if self.cget("lift"):
+            if held:
+                _soft_shadow(screen, r, radius, self.cget("shadow_color"), 2, 1)
+            elif hovered:
+                face = r.move(0, -2)
+                _soft_shadow(screen, face, radius, self.cget("shadow_color"), 7, 5)
+            else:
+                _soft_shadow(screen, r, radius, self.cget("shadow_color"), 4, 2)
 
         if self.image is not None:
             picture = self.hover_image if hovered and self.hover_image is not None else self.image
             if held and self.active_image is not None:
                 picture = self.active_image
-            screen.blit(load_image(picture, r.size), r)
+            screen.blit(load_image(picture, face.size), face)
+            _bevel(screen, face, self.cget("bg"), relief, border_width, radius)
         else:
             # Shadow
             if self.shadow:
@@ -1612,22 +1829,50 @@ class Button(Widget):
                 screen.blit(shadow_surface, r.move(self.shadow_offset))
 
             # Button
-            colour = self.cget("hover_bg") if hovered else self.cget("bg")
-            if held and self.cget("active_bg") is not None:
-                colour = self.cget("active_bg")
-            pg.draw.rect(screen, colour, r, border_radius=radius)
+            colour = self._colour_now(hovered, held)
+            if (held and self.cget("active_bg") is None and self._new_look()
+                    and relief == self._relief_now(hovered, False)):
+                # Nothing else shows the press (e.g. a pill button), so go a
+                # bit darker while held. v1.0 buttons don't do this.
+                colour = _darker(colour, 0.2)
+            if filled:
+                pg.draw.rect(screen, colour, face, border_radius=radius)
 
             # Border
-            border_width = self.cget("border_width") or 0
-            if self.cget("border_color") and border_width > 0:
-                pg.draw.rect(screen, self.cget("border_color"), r,
+            border_color = self.cget("border_color")
+            if hovered and self.cget("hover_border_color"):
+                border_color = self.cget("hover_border_color")
+            if relief != "flat":
+                _bevel(screen, face, colour, relief, border_width, radius)
+            elif outline:
+                if self.state == "disabled":
+                    border_color = self.cget("disabled_fg")
+                elif not hovered:
+                    border_color = self._outline_colour()
+                pg.draw.rect(screen, border_color or colour, face,
+                             width=max(1, border_width), border_radius=radius)
+            elif border_color and border_width > 0:
+                pg.draw.rect(screen, border_color, face,
                              width=border_width, border_radius=radius)
 
         # Text
         if self.text:
-            text_surface = self._font().render(str(self.text), True, self._text_colour())
-            screen.blit(text_surface, text_surface.get_rect(center=r.center))
+            fg = self._text_colour()
+            if self.state != "disabled":
+                if not filled:
+                    fg = self._outline_colour()      # ghost button: text in its colour
+                elif hovered and self.cget("hover_fg") is not None:
+                    fg = self.cget("hover_fg")
+            text_surface = self._font().render(str(self.text), True, fg)
+            centre = face.center
+            if held and relief == "sunken":
+                centre = (centre[0] + 1, centre[1] + 1)   # the words sink in too
+            screen.blit(text_surface, text_surface.get_rect(center=centre))
         self._draw_focus(screen, r)
+
+    def _outline_colour(self):
+        """The colour of a ghost (outline=True) button's border and text."""
+        return self.cget("border_color") or self.cget("bg")
 
     def handle_event(self, event, offset=(0, 0)):
         if event.type == pg.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
@@ -3345,11 +3590,18 @@ class Container(Widget):
         for child in self._visible_children():
             child.update(tick)
 
+    def _edge_colour(self):
+        """The colour a relief's light and dark edges are made from."""
+        return self.cget("bg") or self.cget("border_color") or (128, 128, 128)
+
     def _draw_box(self, screen, r, radius=0):
         if self.cget("bg"):                 # None or "" = see-through
             pg.draw.rect(screen, self.cget("bg"), r, border_radius=radius)
         border_width = self.cget("border_width") or 0
-        if border_width > 0 and self.cget("border_color"):
+        relief = self.cget("relief") or "flat"
+        if relief != "flat":                # a 3D border (Frame relief=...)
+            _bevel(screen, r, self._edge_colour(), relief, border_width or 3, radius)
+        elif border_width > 0 and self.cget("border_color"):
             pg.draw.rect(screen, self.cget("border_color"), r, border_width,
                          border_radius=radius)
 
@@ -3722,6 +3974,8 @@ class Frame(Container):
         pad_x, pad_y  - space between the edge and the children
         center        - if True, (x, y) is the centre of the frame
         style         - a named Style, e.g. "Menu.Frame"
+        relief        - a 3D border, like tkinter: "flat", "raised", "sunken",
+                        "groove", "ridge" or "solid" (edge colours made from bg)
 
     width / height: leave them out and the Frame grows to fit widgets
     laid out with grid() / pack() (like tkinter).
@@ -3733,10 +3987,12 @@ class Frame(Container):
 
     def __init__(self, x, y=0, width=None, height=None, bg=None,
                  border_color=None, border_colour=None, border_width=None,
-                 pad_x=10, pad_y=10, center=False, visible=True, style=None, cursor=None):
+                 pad_x=10, pad_y=10, center=False, visible=True, style=None, cursor=None,
+                 relief=None):
         super().__init__(x, y, width, height, bg, _pick(border_color, border_colour),
                          border_width, pad_x, pad_y, center, visible, style)
         self.cursor = cursor
+        self.relief = relief
 
     def draw(self, screen, offset=(0, 0)):
         if not self.visible:
@@ -5240,6 +5496,7 @@ class LabelFrame(Frame):
         text - the title
         fg   - title colour
         font_name, font_size, font_style
+        relief - a 3D border, e.g. "groove" (tkinter's LabelFrame look)
 
     Example:
         group = LabelFrame(50, 50, 250, 150, "Difficulty")
@@ -5276,7 +5533,15 @@ class LabelFrame(Frame):
         border = self.cget("border_width") or 0
         colour = self.cget("border_color")
         gap_left, gap_right = box.x + 10, box.x + 18 + title.get_width()
-        if border and colour:
+        relief = self.cget("relief") or "flat"
+        if relief != "flat":
+            # A 3D border, drawn on its own layer so the title gap can be cut out
+            edge = pg.Surface(box.size, pg.SRCALPHA)
+            _bevel(edge, edge.get_rect(), self._edge_colour(), relief, border or 3)
+            if self.text:
+                edge.fill((0, 0, 0, 0), (gap_left - box.x, 0, gap_right - gap_left, border or 3))
+            screen.blit(edge, box)
+        elif border and colour:
             # Draw the border in pieces, leaving a gap in the top line for the title
             pg.draw.line(screen, colour, box.topleft, (gap_left, box.top), border)
             if self.text:

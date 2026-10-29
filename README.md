@@ -100,6 +100,7 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | Make long text fit (shrink, cut with "...", wrap) and fade when it changes | [`label_overflow_example.py`](examples/label_overflow_example.py) |
 | A see-through window on top of other programs, dragged with the mouse, with hotkeys that work in any program (Windows) | [`overlay_window_example.py`](examples/overlay_window_example.py) |
 | Make clickable buttons | [`button_example.py`](examples/button_example.py) |
+| Make buttons look 3D (raised, sunken) or modern (lift, outline, pill), and the grey "classic" theme | [`button_styles_example.py`](examples/button_styles_example.py) |
 | Let the player type (e.g. their name) | [`textbox_example.py`](examples/textbox_example.py) |
 | A form: passwords, hints, numbers only, type-to-search lists, choose several, hold-to-repeat buttons, "type your name" boxes | [`form_example.py`](examples/form_example.py) |
 | Make a menu that shows / hides | [`frame_example.py`](examples/frame_example.py) |
@@ -183,7 +184,7 @@ and move, hide and update with it.
 |---|---|
 | `Frame` | A box that holds other widgets and draws them together |
 | `Label` | Displays text (it can shrink, cut or wrap long text to fit, and fade when it changes) |
-| `Button` | A clickable button that runs a `command` function |
+| `Button` | A clickable button that runs a `command` function: flat, classic 3D (`relief=`) or modern (`lift=`, `outline=`, pill) |
 | `TextBox` | A box the player can type into (like tkinter `Entry`) |
 | `Popup` | A pop-up window with a title and close button |
 | `MessageBox`, `askyesno()`, `askyesnocancel()`, `askokcancel()`, `showinfo()` | Ready-made question boxes (like tkinter's `messagebox`) |
@@ -291,6 +292,38 @@ plus = Button(100, 200, 50, 50, "+", command=add_one,
               repeatdelay=400, repeatinterval=80)   # hold it to keep adding
 plus.update(tick)               # in update(tick) - only needed for repeat (a Frame does it)
 ```
+
+#### Button looks: classic and modern
+```python
+# Classic 3D, like tkinter's relief. The light and dark edges are made from bg.
+ok = Button(20, 20, 150, 50, "OK", relief="raised", bg=(192, 192, 192), hover_bg="auto")
+tool = Button(20, 80, 150, 50, "Save", relief="flat", overrelief="raised")  # pops up on hover
+
+# Modern
+play = Button(20, 140, 150, 50, "Play", bg=(220, 60, 60), hover_bg="auto",
+              lift=True, border_radius=12)       # rises on hover, soft shadow
+ghost = Button(20, 200, 150, 50, "Settings", outline=True)   # fills in on hover
+buy = Button(20, 260, 150, 50, "Buy", border_radius="pill", hover_fg=(255, 255, 255))
+
+# Ready-made looks (any option you add still wins)
+Button(20, 320, 150, 50, "Quit", style="Modern.Button", bg=(220, 60, 60))
+```
+| Option | What it does |
+|---|---|
+| `relief=` | `"flat"` (default), `"raised"`, `"sunken"`, `"groove"`, `"ridge"`, `"solid"`. While held, raised / solid sink in and groove / ridge swap over. With no `border_width` it uses 3. |
+| `overrelief=` | the relief while the mouse is over it |
+| `hover_bg="auto"`, `active_bg="auto"` | a lighter / darker version of `bg` (instead of the theme's blue) |
+| `lift=True` | soft shadow; rises 2 pixels on hover, sinks when pressed (the clickable area doesn't move) |
+| `outline=True` | "ghost" button: border and text in the `bg` colour, see-through middle, fills in on hover |
+| `border_radius="pill"` | fully round ends |
+| `hover_fg=`, `hover_border_color=` | text / border colour on hover (`hover_border_colour` also works) |
+| `style=` | `"Classic.Button"`, `"Modern.Button"`, `"Outline.Button"`, `"Pill.Button"` |
+
+`Frame` and `LabelFrame` take `relief=` too, e.g. `LabelFrame(..., relief="groove")`.
+A button using any of these looks always shows when it is pressed: if nothing
+else changes, it goes a little darker while held (set `active_bg` to choose the
+colour). Plain v1.0 buttons don't change. A disabled button stays still (it
+never lifts or sinks).
 
 ### TextBox
 ```python
@@ -791,13 +824,15 @@ Mistakes in the script are printed as warnings; F1 shows the box's areas.
 ### Style and themes
 ```python
 style = Style()
-style.theme_use("dark")             # "light", "dark", "retro" or "high_contrast"
+style.theme_use("dark")             # "light", "dark", "retro", "high_contrast" or "classic"
 style.configure("Button", border_radius=10)      # every Button
 style.configure("Danger.Button", bg=(200, 0, 0)) # a named style...
 Button(10, 10, 120, 40, "Quit", style="Danger.Button")
 ```
 `"high_contrast"` uses black, white and yellow, thick borders and bigger text,
 for players who find the other themes hard to read.
+`"classic"` is grey with raised 3D buttons and frames, like old Windows (fill
+the screen with `(192, 192, 192)` to match).
 Options you give a widget always beat the Style. Use your own pictures with
 `image=` (Button, Label, Checkbutton, Radiobutton), `handle_image=` (Scale)
 and `bar_image=` / `trough_image=` (Progressbar).
@@ -1091,6 +1126,9 @@ often trip students up. Everything here is deliberate.
 | `simpledialog.askstring()` / `askinteger()` | stop the program and **return** the answer | `askstring(..., command=f)` / `askinteger(...)` give the answer to `f(answer)` | a game can't stop and wait |
 | Several lines in a Label | `"\n"`, lines centred by default (`justify="center"`) | `"\n"` too, but lines line up on the left by default | a score or HUD Label doesn't jump around |
 | Outlined / shadowed text | not possible | `Label(..., outline=2)` / `Label(..., shadow=True)` | text stays readable over a game |
+| `relief="raised"` with no border | shows nothing: the default border width (`bd`) is often 0, or too thin to see | a relief with no `border_width` uses 3 pixels | setting a relief always shows a change |
+| Button colours and relief on a Mac | ignored: Mac buttons always look like Mac buttons | the same everywhere | a game looks the same on every computer |
+| Hover colour | `activebackground` is a colour you must choose yourself | `hover_bg="auto"` makes a lighter version of the button's own colour (the theme's hover colour stays the default) | a red button lights up red, not blue |
 | Button colour while held down | `activebackground`, but on Windows it is the colour when the mouse is **over** it | `active_bg` is only the held-down colour; `hover_bg` is for the mouse over it | two clear options |
 | Click sound on a Button | not possible | `Button(..., sound="click.wav")` | no extra code in the command |
 | Progressbar warning colour / damage animation | not possible | `low_color=`, `low_at=`, `animate=True` | game-style health bars |
@@ -1282,6 +1320,16 @@ Everything here is **added** - code written for v1.0 still works the same.
   `max_width` shows its box.
 - New examples `overlay_window_example.py` and `label_overflow_example.py`, new
   test `test_window_hotkeys_label.py`.
+- Button looks (all off by default, so v1.0 buttons look exactly the same; the
+  new keywords come last): `relief=`, `overrelief=`, `hover_bg="auto"` /
+  `active_bg="auto"`, `lift=True`, `outline=True`, `border_radius="pill"`,
+  `hover_fg=`, `hover_border_color=` (and `hover_border_colour`). A button
+  using any of them shows a press (sinks in, swaps groove / ridge, or goes a
+  little darker while held).
+  Ready-made styles `"Classic.Button"`, `"Modern.Button"`, `"Outline.Button"`,
+  `"Pill.Button"`, and a new theme `"classic"`. `Frame(..., relief=...)` (also
+  LabelFrame and ScrolledFrame). New example `button_styles_example.py`, new
+  test `test_button_styles.py`.
 
 ## Example art
 

@@ -465,7 +465,7 @@ def _(s):
 def theme_panel(s, theme):
     g.Style().theme_use(theme)
     s.fill({"light": (30, 30, 40), "dark": (20, 20, 25), "retro": (0, 0, 0),
-            "high_contrast": (0, 0, 0)}[theme])
+            "high_contrast": (0, 0, 0), "classic": (192, 192, 192)}[theme])
     f = g.Frame(15, 15, 270, 260)
     f.add(g.Label(0, 0, theme.replace("_", " ").title() + " theme", font_size=30),
           g.Button(0, 40, 200, 45, "Play"),
@@ -475,7 +475,7 @@ def theme_panel(s, theme):
     f.draw(s)
 
 
-for _theme in ("light", "dark", "retro", "high_contrast"):
+for _theme in ("light", "dark", "retro", "high_contrast", "classic"):
     shot("theme_" + _theme, 300, 290)(lambda s, t=_theme: theme_panel(s, t))
 
 
@@ -1427,6 +1427,66 @@ def _(s):
     text(s, '"is Ctrl+Shift+O held?"', 270, 225, 15, dark)
     text(s, "KeyboardInput only hears keys when", 20, 20, 15, (180, 40, 40))
     text(s, "YOUR window is in front.", 20, 40, 15, (180, 40, 40))
+
+
+@shot("button_styles", 780, 330)
+def _(s):
+    grey = (192, 192, 192)
+    # Left: classic 3D buttons on a grey panel
+    pg.draw.rect(s, grey, (0, 0, 390, 330))
+    text(s, "Classic", 20, 10, 22, (0, 0, 0), bold=True)
+    classic = [("Raised", dict(relief="raised"), 20, 50),
+               ("Sunken", dict(relief="sunken"), 205, 50),
+               ("Groove", dict(relief="groove"), 20, 125),
+               ("Ridge", dict(relief="ridge"), 205, 125)]
+    for words, options, x, y in classic:
+        g.Button(x, y, 165, 50, words, bg=grey, font_size=26, **options).draw(s)
+        text(s, f'relief="{options["relief"]}"', x, y + 53, 15, (60, 60, 60))
+    held = g.Button(20, 200, 165, 50, "Pressed", relief="raised", bg=grey,
+                    hover_bg="auto", font_size=26)
+    held.pressed = True
+    mouse_pos[0] = (100, 225)
+    held.draw(s)
+    mouse_pos[0] = (-100, -100)
+    text(s, "raised, held down", 20, 253, 15, (60, 60, 60))
+    toolbar = g.Button(205, 200, 165, 50, "Toolbar", relief="flat", overrelief="raised",
+                       bg=grey, hover_bg="auto", font_size=26)
+    mouse_pos[0] = (290, 225)
+    toolbar.draw(s)
+    mouse_pos[0] = (-100, -100)
+    text(s, 'overrelief="raised"', 205, 253, 15, (60, 60, 60))
+    g.Button(20, 280, 350, 40, 'style="Classic.Button"', style="Classic.Button",
+             font_size=22).draw(s)
+
+    # Right: modern buttons on a dark game background
+    text(s, "Modern", 410, 10, 22, (255, 255, 255), bold=True)
+    lift = g.Button(410, 50, 165, 50, "Lift", bg=(60, 160, 110), hover_bg="auto",
+                    lift=True, border_radius=12, font_size=26)
+    mouse_pos[0] = (490, 75)
+    lift.draw(s)
+    mouse_pos[0] = (-100, -100)
+    text(s, "lift=True (mouse over)", 410, 103, 15, (200, 200, 210))
+    auto = g.Button(595, 50, 165, 50, "Auto hover", bg=(220, 70, 70), hover_bg="auto",
+                    border_radius=12, font_size=24)
+    mouse_pos[0] = (680, 75)
+    auto.draw(s)
+    mouse_pos[0] = (-100, -100)
+    text(s, 'hover_bg="auto"', 595, 103, 15, (200, 200, 210))
+    g.Button(410, 125, 165, 50, "Outline", outline=True, bg=(120, 180, 255),
+             border_width=2, border_radius=10, font_size=26).draw(s)
+    text(s, "outline=True", 410, 178, 15, (200, 200, 210))
+    g.Button(595, 125, 165, 50, "Pill", bg=(250, 170, 60), border_radius="pill",
+             font_size=26).draw(s)
+    text(s, 'border_radius="pill"', 595, 178, 15, (200, 200, 210))
+    fg = g.Button(410, 200, 350, 50, "hover_fg: white text", bg=(250, 230, 120),
+                  hover_bg=(40, 40, 40), hover_fg=(255, 255, 255), border_radius=8,
+                  font_size=24)
+    mouse_pos[0] = (580, 225)
+    fg.draw(s)
+    mouse_pos[0] = (-100, -100)
+    text(s, "hover_bg + hover_fg (mouse over)", 410, 253, 15, (200, 200, 210))
+    g.Button(410, 280, 350, 40, 'style="Modern.Button"', style="Modern.Button",
+             font_size=22).draw(s)
 
 
 print()
