@@ -10,6 +10,7 @@ GUI widgets work like tkinter / ttk:
     Listbox, Message, Progressbar, Combobox, Separator,
     Frame, LabelFrame, Notebook, Popup
     MessageBox, askyesno, askstring, askinteger ... (question boxes)
+    askcolor / askcolour, ColorChooser         (colour picker)
     Dialogue                                   (conversations with choices)
     IntVar, StringVar, BooleanVar, DoubleVar   (shared values)
     Style                                      (colours and fonts for everything)
@@ -48,6 +49,8 @@ Options you leave out come from the Style (see the Style class).
 """
 import sys
 import pygame as pg
+
+__version__ = "1.2"      # see "Changes since v1.0" in README.md
 
 # Some common colours
 WHITE = (255, 255, 255)
@@ -6084,6 +6087,251 @@ def askinteger(title, prompt, command=None, initialvalue=None, minvalue=None,
 
 
 # ================================
+# Colour picker (like tkinter's colorchooser)
+# ================================
+
+def _parse_hex(text):
+    """
+    "#ee7933" or "ee7933" -> (238, 121, 51).
+    Anything that isn't exactly 6 hex digits gives None.
+    """
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    if text.startswith("#"):
+        text = text[1:]
+    if len(text) != 6 or any(ch not in "0123456789abcdefABCDEF" for ch in text):
+        return None
+    return (int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16))
+
+
+def _hex_text(rgb):
+    """(238, 121, 51) -> "#ee7933"."""
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def _start_colour(colour):
+    """A starting colour: (r, g, b) or "#rrggbb". Anything else gives mid grey."""
+    if isinstance(colour, str):
+        return _parse_hex(colour) or (128, 128, 128)
+    try:
+        r, g, b = colour[:3]
+        if all(0 <= int(v) <= 255 for v in (r, g, b)):
+            return (int(r), int(g), int(b))
+    except (TypeError, ValueError):
+        pass
+    return (128, 128, 128)
+
+
+class ColorChooser(Popup):
+    """
+    A pop-up for mixing a colour (like tkinter's colorchooser).
+    Red / Green / Blue sliders, a square showing the colour, and a box with
+    the colour as #rrggbb. The sliders and the box keep each other up to
+    date: type a whole hex colour (the # is optional) and the sliders move.
+
+    The easy way to use it is askcolor() (askcolour() also works):
+
+        def got_colour(answer):          # ((r, g, b), "#rrggbb") or (None, None)
+            rgb, hex_text = answer
+            if rgb:
+                player.config(bg=rgb)
+
+        picker = askcolor("Choose a colour", initialcolor="#ee7933", command=got_colour)
+        picker.handle_event(event)       # FIRST in handle_inputs()
+        picker.update(tick)              # makes the typing cursor blink
+        picker.draw(screen)              # LAST in draw_game()
+
+    tkinter's askcolor() STOPS your program until the player answers. A game
+    can't stop, so the answer is given to your command instead (like
+    askstring). The answer is also kept in picker.result.
+    OK or Enter answers. Cancel, X or Escape answers (None, None).
+    While it is open it takes every click and key, so the game underneath
+    doesn't react.
+
+    To keep one picker and open it again and again, make the class yourself:
+        picker = ColorChooser("Paint colour", initialcolor=(255, 0, 0), command=got_colour)
+        picker.show()                    # e.g. when a button is clicked
+
+    Parameters:
+        title        - words in the title bar
+        initialcolor - starting colour: (r, g, b) or "#rrggbb"
+                       (initialcolour also works). Missing or wrong = grey.
+        command      - function to run with the answer
+        x, y         - centre of the box (None = the middle of the window)
+        width, height - size (560 x 380)
+        plus every Popup option (fg, bg, border_color, title_font_size, ...)
+    """
+
+    SAMPLE_SIZE = (120, 120)      # the colour square
+    HEX_LETTERS = "#0123456789abcdefABCDEF"
+
+    def __init__(self, title="Choose a colour", initialcolor=None, command=None,
+                 initialcolour=None, x=None, y=None, width=560, height=380,
+                 **popup_options):
+        popup_options.setdefault("pad_x", 20)
+        popup_options.setdefault("pad_y", 10)
+        super().__init__(x or 0, y or 0, width, height, title, center=True,
+                         **popup_options)
+        self.command = command
+        self.result = (None, None)
+        self._auto_place = x is None or y is None
+        self.close_button.command = self.cancel
+        rgb = _start_colour(_pick(initialcolor, initialcolour))
+        self.red, self.green, self.blue = IntVar(rgb[0]), IntVar(rgb[1]), IntVar(rgb[2])
+
+        # Sliders: one row each, with its name on the left
+        self._words = []              # Labels and Scales: they use the Popup's text colour
+        self.sliders = []
+        for row, (name, variable) in enumerate((("Red", self.red), ("Green", self.green),
+                                                ("Blue", self.blue))):
+            label = Label(self, text=name)
+            label.grid(row=row, column=0, sticky="w", padx=(0, 12), pady=4)
+            slider = Scale(self, from_=0, to=255, length=300, variable=variable,
+                           command=self._sliders_moved)
+            slider.grid(row=row, column=1, sticky="w", pady=4)
+            self._words += [label, slider]
+            self.sliders.append(slider)
+
+        # The colour square is drawn in draw(); this empty Frame keeps its space
+        self.sample = Frame(self, width=self.SAMPLE_SIZE[0], height=self.SAMPLE_SIZE[1],
+                            bg="", border_width=0, pad_x=0, pad_y=0)
+        self.sample.grid(row=0, column=2, rowspan=3, padx=(20, 0), pady=4)
+
+        # The hex box: only hex letters can be typed
+        hex_label = Label(self, text="Hex:")
+        hex_label.grid(row=3, column=0, sticky="w", padx=(0, 12), pady=(10, 4))
+        self._words.append(hex_label)
+        self.hex_box = TextBox(self, max_chars=7, text=_hex_text(rgb),
+                               allowed=self.HEX_LETTERS, on_change=self._hex_typed)
+        self.hex_box.grid(row=3, column=1, sticky="w", pady=(10, 4))
+
+        # OK and Cancel along the bottom
+        buttons = Frame(self, bg="", border_width=0, pad_x=0, pad_y=0)
+        buttons.grid(row=4, column=0, columnspan=3, sticky="e", pady=(14, 10))
+        self.ok_button = Button(buttons, text="OK", width=110, height=38, font_size=24,
+                                command=self.ok)
+        self.ok_button.grid(row=0, column=0, padx=(0, 10))
+        self.cancel_button = Button(buttons, text="Cancel", width=110, height=38,
+                                    font_size=24, command=self.cancel)
+        self.cancel_button.grid(row=0, column=1)
+
+    # ---- the colour ----
+    def get(self):
+        """The colour the sliders show now, as (r, g, b)."""
+        return (self.red.get(), self.green.get(), self.blue.get())
+
+    def get_hex(self):
+        """The colour the sliders show now, as "#rrggbb"."""
+        return _hex_text(self.get())
+
+    def set(self, colour):
+        """Move the sliders (and the hex box) to a colour: (r, g, b) or "#rrggbb"."""
+        rgb = _start_colour(colour)
+        for variable, value in zip((self.red, self.green, self.blue), rgb):
+            variable.set(value)
+        self.hex_box.set_text(_hex_text(rgb))
+
+    def _sliders_moved(self):
+        """A slider moved: show the new colour in the hex box."""
+        self.hex_box.set_text(self.get_hex())
+
+    def _hex_typed(self):
+        """The hex box changed: move the sliders, but only for a whole colour."""
+        rgb = _parse_hex(self.hex_box.get())
+        if rgb is not None:                   # half-typed text is left alone
+            for variable, value in zip((self.red, self.green, self.blue), rgb):
+                variable.set(value)
+
+    # ---- opening and answering ----
+    def show(self, fade_ms=0):
+        """Open the picker. fade_ms=300 fades it in."""
+        self.result = (None, None)
+        self.hex_box.set_text(self.get_hex())
+        self.hex_box.typing = True            # ready to type straight away
+        super().show(fade_ms)
+
+    def ok(self):
+        """Answer with the colour shown (what OK and Enter do)."""
+        self._answer((self.get(), self.get_hex()))
+
+    def cancel(self):
+        """Close with no colour (what Cancel, X and Escape do)."""
+        self._answer((None, None))
+
+    def _answer(self, answer):
+        self.result = answer
+        self.hide()
+        if self.command:
+            _call_with_answer(self.command, answer)
+
+    # ---- game loop methods ----
+    def _place_on_screen(self):
+        if self._auto_place and pg.display.get_surface():
+            self.x, self.y = pg.display.get_surface().get_rect().center
+
+    def handle_event(self, event, offset=(0, 0)):
+        if not self.visible or self.closing:
+            return False
+        self._place_on_screen()
+        if event.type == pg.KEYDOWN:
+            if event.key == pg.K_ESCAPE:
+                self.cancel()
+            elif event.key in (pg.K_RETURN, pg.K_KP_ENTER):
+                self.ok()
+            else:
+                super().handle_event(event, offset)     # letters go into the hex box
+            return True                       # keys don't reach the game
+        used = super().handle_event(event, offset)
+        # Clicks anywhere else are used up too, so the game underneath is safe
+        return used or event.type in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP, pg.MOUSEWHEEL)
+
+    def draw(self, screen, offset=(0, 0)):
+        if not self.visible:
+            return
+        self._place_on_screen()
+        for widget in self._words:            # text in the Popup's colour (any theme)
+            widget.fg = self.cget("fg")
+        super().draw(screen, offset)
+        # While fading, the square is drawn on the fade layer (the inner draw)
+        if self.visible and (self._fade is None or self._in_fade_layer):
+            box = self.sample.get_rect(self.sample._last_offset)
+            pg.draw.rect(screen, self.get(), box, border_radius=8)
+            pg.draw.rect(screen, (128, 128, 128), box, 2, border_radius=8)
+
+
+ColourChooser = ColorChooser      # the same class, with the other spelling
+
+
+def askcolor(title="Choose a colour", initialcolor=None, command=None,
+             initialcolour=None, **options):
+    """
+    A colour picker pop-up (like tkinter's colorchooser.askcolor).
+    command gets ((r, g, b), "#rrggbb"), or (None, None) if the player
+    pressed Cancel / X / Escape. It opens straight away and returns the box:
+
+        def got_colour(answer):
+            rgb, hex_text = answer
+            if rgb:
+                box.config(bg=rgb)
+        picker = askcolor("Choose a colour", initialcolor="#ee7933", command=got_colour)
+        picker.handle_event(event)    # FIRST in handle_inputs()
+        picker.update(tick)           # makes the cursor blink
+        picker.draw(screen)           # LAST in draw_game()
+
+    initialcolor (or initialcolour): (r, g, b) or "#rrggbb".
+    The answer is also kept in picker.result. See ColorChooser for more.
+    """
+    picker = ColorChooser(title, initialcolor=initialcolor, command=command,
+                          initialcolour=initialcolour, **options)
+    picker.show()
+    return picker
+
+
+askcolour = askcolor              # the same function, with the other spelling
+
+
+# ================================
 # FocusGroup Class (keyboard / controller control of widgets)
 # ================================
 
@@ -7993,6 +8241,22 @@ def _mask_and_pos_of(thing):
 # World Class
 # ================================
 
+class _StillCamera:
+    """
+    Used by World when no camera is given: it never moves, so things are
+    drawn exactly where they are. Has the same methods World uses on a Camera.
+    """
+
+    def __init__(self):
+        self.offset = pg.Vector2(0, 0)
+
+    def apply(self, rect, parallax=1.0):
+        return pg.Rect(rect)
+
+    def apply_pos(self, pos, parallax=1.0):
+        return (int(pos[0]), int(pos[1]))
+
+
 class World:
     """
     Puts a TiledMap, a Camera and your sprites together and draws them in
@@ -8001,7 +8265,9 @@ class World:
 
     Parameters:
         tiled_map - a TiledMap
-        camera    - a Camera (if you use a ZoomCamera, give World the base Camera)
+        camera    - a Camera (if you use a ZoomCamera, give World the base Camera).
+                    Leave it out for a map that fits the window and doesn't
+                    scroll: World(level). Add one later with world.camera = camera
         chunks    - True (default): big maps stay fast (see below).
                     False: check every tile every frame (the v1.0 way)
         y_sort    - True: sprites and midground tiles are drawn lowest-last,
@@ -8010,7 +8276,8 @@ class World:
                     False (default): sprites in the order they were added.
 
     Example:
-        world = World(TiledMap("level1.tmx"), camera)
+        world = World(TiledMap("level1.tmx"))            # no scrolling
+        world = World(TiledMap("level1.tmx"), camera)    # scrolls with the camera
         world.add_sprite(player)
         world.update(tick)        # in update(tick)
         world.draw(screen)        # in draw_game()
@@ -8028,8 +8295,12 @@ class World:
 
     CHUNK_SIZE = 256        # pixels
 
-    def __init__(self, tiled_map, camera, chunks=True, y_sort=False):
+    def __init__(self, tiled_map, camera=None, chunks=True, y_sort=False):
         self.map = tiled_map
+        # No camera: a still one that never moves, so the map is drawn
+        # at the top-left of the window exactly as it is in Tiled
+        if camera is None:
+            camera = _StillCamera()
         self.camera = camera
         self.sprites = pg.sprite.Group()
         self.chunks = chunks

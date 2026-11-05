@@ -1,5 +1,6 @@
 """
-Runs every example for about 2 seconds (no window opens) to check
+Runs every example (and every starter in examples/starters) for about
+2 seconds (no window opens) to check
 nothing crashes. Some key presses and clicks are sent automatically.
 
 Run this file in Visual Studio (right-click > Start without Debugging).
@@ -17,6 +18,8 @@ import pygame as pg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = sorted(glob.glob(os.path.join(HERE, "..", "examples", "*.py")))
+# The starter examples (examples/starters) are run too
+EXAMPLES += sorted(glob.glob(os.path.join(HERE, "..", "examples", "starters", "*.py")))
 FRAMES = 120
 
 real_get = pg.event.get

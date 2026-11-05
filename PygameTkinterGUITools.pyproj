@@ -29,6 +29,7 @@
     <Compile Include="examples\animator_example.py" />
     <Compile Include="examples\button_example.py" />
     <Compile Include="examples\button_styles_example.py" />
+    <Compile Include="examples\askcolor_example.py" />
     <Compile Include="examples\camera_example.py" />
     <Compile Include="examples\frame_example.py" />
     <Compile Include="examples\label_example.py" />
@@ -94,6 +95,23 @@
     <Compile Include="examples\cursor_example.py" />
     <Compile Include="tests\test_cursor.py" />
     <Compile Include="tests\test_button_styles.py" />
+    <Compile Include="tests\test_askcolor.py" />
+    <Compile Include="examples\starters\animation.py" />
+    <Compile Include="examples\starters\collect_coins.py" />
+    <Compile Include="examples\starters\drag_1_from_menu.py" />
+    <Compile Include="examples\starters\drag_2_gravity.py" />
+    <Compile Include="examples\starters\health.py" />
+    <Compile Include="examples\starters\move_sprite.py" />
+    <Compile Include="examples\starters\platformer_1_gravity.py" />
+    <Compile Include="examples\starters\save_high_score.py" />
+    <Compile Include="examples\starters\snake_1_move.py" />
+    <Compile Include="examples\starters\snake_2_tail.py" />
+    <Compile Include="examples\starters\sound.py" />
+    <Compile Include="examples\starters\tiled_1_map.py" />
+    <Compile Include="examples\starters\tiled_2_player_walls.py" />
+    <Compile Include="examples\starters\tiled_3_camera.py" />
+    <Compile Include="examples\starters\timer.py" />
+    <Compile Include="tests\test_starters.py" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="docs\" />
@@ -103,12 +121,14 @@
     <Folder Include="examples\assets\" />
     <Folder Include="examples\assets\sounds\" />
     <Folder Include="examples\assets\fonts\" />
+    <Folder Include="examples\starters\" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="CLAUDE.md" />
     <Content Include="docs\PygameTkinterGUITools_CheatSheet.docx" />
     <Content Include="docs\__pycache__\make_guide_pictures.cpython-310.pyc" />
     <Content Include="README.md" />
+    <Content Include="examples\starters\README.md" />
     <Content Include="requirements.txt" />
     <Content Include="examples\assets\button.png" />
     <Content Include="examples\assets\button_hover.png" />

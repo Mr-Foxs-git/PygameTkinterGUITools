@@ -1489,6 +1489,156 @@ def _(s):
              font_size=22).draw(s)
 
 
+
+# ======================================================================
+# Starter examples (examples/starters)
+# These RUN each starter for a moment, pressing keys and moving the mouse
+# like a student would, and save what is on the screen. Keep this part
+# LAST: each starter closes pygame when it finishes.
+# ======================================================================
+import runpy
+
+STARTERS = os.path.join(HERE, "..", "examples", "starters")
+
+
+def key_event(kind, name):
+    """A pretend key press (kind = pg.KEYDOWN or pg.KEYUP) for a key name like "right"."""
+    code = pg.key.key_code(name)
+    return pg.event.Event(kind, key=code, unicode=name if len(name) == 1 else "", mod=0, scancode=0)
+
+
+def hold(name, start, stop):
+    """Script: hold a key down from frame start until frame stop."""
+    def events(frame):
+        if frame == start:
+            return [key_event(pg.KEYDOWN, name)]
+        if frame == stop:
+            return [key_event(pg.KEYUP, name)]
+        return []
+    return events
+
+
+def tap(name, frame_number):
+    """Script: press and let go of a key on one frame."""
+    def events(frame):
+        if frame == frame_number:
+            return [key_event(pg.KEYDOWN, name)]
+        if frame == frame_number + 1:
+            return [key_event(pg.KEYUP, name)]
+        return []
+    return events
+
+
+def drag(start, end, down_frame, up_frame):
+    """Script: press the mouse at start, move it to end, let go."""
+    def events(frame):
+        if frame < down_frame or frame > up_frame:
+            return []
+        t = (frame - down_frame) / max(1, up_frame - down_frame)
+        pos = (int(start[0] + (end[0] - start[0]) * t), int(start[1] + (end[1] - start[1]) * t))
+        mouse_pos[0] = pos
+        if frame == down_frame:
+            return [pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=pos)]
+        if frame == up_frame:
+            return [pg.event.Event(pg.MOUSEBUTTONUP, button=1, pos=pos)]
+        return [pg.event.Event(pg.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(1, 0, 0))]
+    return events
+
+
+def starter_shot(name, filename, frames, *scripts):
+    """Run a starter for this many frames with the scripts, then save the screen."""
+    real_get, real_flip = pg.event.get, pg.display.flip
+    count = [0]
+
+    def fake_get(*args, **kwargs):
+        count[0] += 1
+        real_get(*args, **kwargs)                    # keep the dummy window happy
+        if count[0] > frames:
+            return [pg.event.Event(pg.QUIT)]
+        events = []
+        for script in scripts:
+            events += script(count[0])
+        return events
+
+    def fake_flip():
+        if count[0] == frames:
+            pg.image.save(pg.display.get_surface(), os.path.join(OUT, name + ".png"))
+        real_flip()
+
+    pg.event.get, pg.display.flip = fake_get, fake_flip
+    old_argv = sys.argv[:]
+    sys.argv = [os.path.join(STARTERS, filename)]    # save files go next to the starter
+    try:
+        mouse_pos[0] = (-100, -100)
+        g._font_cache.clear()
+        g._image_cache.clear()
+        g.Style().reset()
+        g.Debug.on = False
+        runpy.run_path(os.path.join(STARTERS, filename), run_name="__main__")
+    except SystemExit:
+        made.append(name)
+    except Exception:
+        failed.append(name)
+        print("FAILED:", name)
+        traceback.print_exc()
+    finally:
+        pg.event.get, pg.display.flip = real_get, real_flip
+        sys.argv = old_argv
+
+
+starter_shot("starter_tiled_map", "tiled_1_map.py", 20)
+starter_shot("starter_tiled_player", "tiled_2_player_walls.py", 70, hold("right", 5, 60))
+starter_shot("starter_tiled_camera", "tiled_3_camera.py", 90, hold("right", 5, 80), hold("down", 40, 60))
+starter_shot("starter_move_sprite", "move_sprite.py", 40, hold("right", 5, 30), hold("up", 5, 25))
+starter_shot("starter_animation", "animation.py", 40, hold("right", 5, 41))
+starter_shot("starter_platformer", "platformer_1_gravity.py", 62, hold("right", 5, 63), tap("space", 50))
+starter_shot("starter_coins", "collect_coins.py", 70, hold("left", 5, 60), hold("up", 5, 40))
+starter_shot("starter_sound", "sound.py", 10)
+starter_shot("starter_drag", "drag_1_from_menu.py", 70,
+             drag((56, 98), (400, 250), 5, 30), drag((56, 258), (550, 380), 35, 60))
+starter_shot("starter_drag_gravity", "drag_2_gravity.py", 160,
+             drag((56, 98), (400, 200), 5, 25), drag((56, 178), (410, 150), 60, 80),
+             drag((56, 258), (600, 300), 110, 125))
+starter_shot("starter_timer", "timer.py", 20)
+starter_shot("starter_health", "health.py", 30, tap("h", 5))
+starter_shot("starter_high_scores", "save_high_score.py", 30,
+             tap("space", 3), tap("space", 6), tap("space", 9), tap("return", 12), tap("space", 20))
+starter_shot("starter_snake", "snake_1_move.py", 100, tap("down", 40))
+starter_shot("starter_snake_tail", "snake_2_tail.py", 150, tap("down", 40), tap("right", 70))
+
+
+# One picture with six of the starters, for the "Starter examples" page
+pg.init()
+try:
+    overview = pg.Surface((960, 520))
+    overview.fill((255, 255, 255))
+    picks = [("starter_tiled_player", "tiled_2_player_walls.py"),
+             ("starter_platformer", "platformer_1_gravity.py"),
+             ("starter_coins", "collect_coins.py"),
+             ("starter_drag_gravity", "drag_2_gravity.py"),
+             ("starter_health", "health.py"),
+             ("starter_snake_tail", "snake_2_tail.py")]
+    for n, (picture, label) in enumerate(picks):
+        x, y = 10 + (n % 3) * 315, 10 + (n // 3) * 255
+        small = pg.image.load(os.path.join(OUT, picture + ".png"))
+        small = pg.transform.smoothscale(small, (300, int(300 * small.get_height() / small.get_width())))
+        small = small.subsurface((0, 0, 300, min(small.get_height(), 215)))
+        overview.blit(small, (x, y))
+        pg.draw.rect(overview, (120, 120, 120), (x, y, 300, small.get_height()), 1)
+        text(overview, label, x + 150, y + small.get_height() + 14, 18, (40, 40, 40), center=True)
+    pg.image.save(overview, os.path.join(OUT, "starters_overview.png"))
+    made.append("starters_overview")
+except Exception:
+    failed.append("starters_overview")
+    traceback.print_exc()
+
+
+@shot("askcolor", 560, 380)
+def _(s):
+    picker = g.askcolor("Choose a colour", initialcolor="#ee7933", x=280, y=190, dim=False)
+    picker.draw(s)
+
+
 print()
 print(f"Made {len(made)} pictures in {OUT}")
 if failed:

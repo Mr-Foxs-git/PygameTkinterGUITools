@@ -89,6 +89,34 @@ while True:
     draw_game()
 ```
 
+## Starter examples (start here)
+
+New to the library? The [`examples/starters/`](examples/starters/) folder has
+tiny programs that each show **one** game feature in as few lines as possible.
+Copy one, run it, then build on it. Some come in steps: each step adds a few
+lines (marked `NEW`) to the one before.
+
+| I want to... | Starter |
+|---|---|
+| Show my Tiled map | [`tiled_1_map.py`](examples/starters/tiled_1_map.py) |
+| ...then add a player and walls | [`tiled_2_player_walls.py`](examples/starters/tiled_2_player_walls.py) |
+| ...then make the map scroll with a camera | [`tiled_3_camera.py`](examples/starters/tiled_3_camera.py) |
+| Move a sprite with the arrow keys | [`move_sprite.py`](examples/starters/move_sprite.py) |
+| Animate a sprite from a sprite sheet | [`animation.py`](examples/starters/animation.py) |
+| Make a platformer with gravity and jumping | [`platformer_1_gravity.py`](examples/starters/platformer_1_gravity.py) |
+| Collect coins and keep score | [`collect_coins.py`](examples/starters/collect_coins.py) |
+| Play a sound when a key is pressed | [`sound.py`](examples/starters/sound.py) |
+| Drag items out of a menu | [`drag_1_from_menu.py`](examples/starters/drag_1_from_menu.py) |
+| ...then make them fall and stack up | [`drag_2_gravity.py`](examples/starters/drag_2_gravity.py) |
+| Do something later, or count down | [`timer.py`](examples/starters/timer.py) |
+| Show health as hearts | [`health.py`](examples/starters/health.py) |
+| Save high scores | [`save_high_score.py`](examples/starters/save_high_score.py) |
+| Move a snake around a grid | [`snake_1_move.py`](examples/starters/snake_1_move.py) |
+| ...then give it a tail and apples | [`snake_2_tail.py`](examples/starters/snake_2_tail.py) |
+
+Each starter ends its top comment with **Find out more**: the PowerPoint
+section, the Student Guide section and the full example to look at next.
+
 ## Which example do I need?
 
 Every example is in [`examples/`](examples/) and uses the same game loop as
@@ -105,6 +133,7 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | A form: passwords, hints, numbers only, type-to-search lists, choose several, hold-to-repeat buttons, "type your name" boxes | [`form_example.py`](examples/form_example.py) |
 | Make a menu that shows / hides | [`frame_example.py`](examples/frame_example.py) |
 | Show a pop-up message (Game Over...) | [`popup_example.py`](examples/popup_example.py) |
+| Let the player choose a colour (sliders and a #rrggbb box) | [`askcolor_example.py`](examples/askcolor_example.py) |
 | Ask Yes / No / Cancel, edit a table like a spreadsheet | [`shop_editor_example.py`](examples/shop_editor_example.py) |
 | Tick boxes and "choose one" options | [`checkbutton_radiobutton_example.py`](examples/checkbutton_radiobutton_example.py) |
 | Sliders and number pickers | [`scale_spinbox_example.py`](examples/scale_spinbox_example.py) |
@@ -189,6 +218,7 @@ and move, hide and update with it.
 | `Popup` | A pop-up window with a title and close button |
 | `MessageBox`, `askyesno()`, `askyesnocancel()`, `askokcancel()`, `showinfo()` | Ready-made question boxes (like tkinter's `messagebox`) |
 | `askstring()`, `askinteger()` | Question boxes the player types into (like tkinter's `simpledialog`) |
+| `askcolor()` / `askcolour()`, `ColorChooser` | A colour picker: Red / Green / Blue sliders, a preview and a `#rrggbb` box (like tkinter's `colorchooser`) |
 | `Dialogue` | Conversations: speaker names, portraits, typing text and choices that jump to other parts |
 | `Checkbutton` | A tick box (on / off) |
 | `Radiobutton` | Choose one option from a group |
@@ -392,6 +422,24 @@ Handle and draw them like any question box (`box.update(tick)` makes the
 cursor blink). `askinteger` only lets numbers be typed, and stays open with a
 message if the number is outside `minvalue` / `maxvalue`.
 
+A colour picker (like tkinter's `colorchooser`):
+```python
+def got_colour(answer):        # ((r, g, b), "#rrggbb"), or (None, None) if cancelled
+    rgb, hex_text = answer
+    if rgb:
+        player.config(bg=rgb)
+
+picker = askcolor("Choose a colour", initialcolor="#ee7933", command=got_colour)
+popups.append(picker)          # handled, updated and drawn like askstring boxes
+```
+`askcolour` / `initialcolour` work too, and `initialcolor` can be `(r, g, b)`
+(missing or wrong = mid grey). Moving a slider updates the hex box; typing a
+whole hex colour (the `#` is optional) moves the sliders. Only hex letters can
+be typed. OK / Enter answers; Cancel / X / Escape gives `(None, None)`. The
+answer is also kept in `picker.result`. To keep one picker and reopen it, use
+`picker = ColorChooser("Paint", initialcolor=(255, 0, 0), command=f)` and
+`picker.show()`.
+
 ### Animator
 ```python
 animator = Animator("player_sheet.png", from_sheet=True,
@@ -471,7 +519,7 @@ level = TiledMap("level1.tmx")
 player_start = level.spawn_points["player_spawn"]
 walls = [obj["rect"] for obj in level.collision_objects]
 
-world = World(level, camera)
+world = World(level, camera)   # or World(level): no camera, the map doesn't scroll
 world.add_sprite(player)
 world.update(tick)
 world.draw(screen)              # background, sprites, then foreground
@@ -1123,6 +1171,7 @@ often trip students up. Everything here is deliberate.
 | Hint text in an empty Entry | not possible | `TextBox(..., placeholder="Your name")` | forms explain themselves |
 | Only allow some keys in an Entry | `validate=` + `validatecommand=` with `register()` and `%P` codes | `TextBox(..., allowed="digits")` (or `"letters"`, or your own characters) | one simple option |
 | Run code when an Entry changes | a `StringVar` and `trace_add` | `TextBox(..., on_change=function)` | no Variable needed |
+| `colorchooser.askcolor()` | stops the program and **returns** the answer; it is the computer's own window, so it looks different on Windows, Mac and Linux | `askcolor(..., command=f)` gives `((r, g, b), "#rrggbb")` or `(None, None)` to `f`; it looks the same everywhere, follows the theme, and always has a hex box that keeps in step with the sliders | a game can't stop and wait; students can copy colours to and from their code |
 | `simpledialog.askstring()` / `askinteger()` | stop the program and **return** the answer | `askstring(..., command=f)` / `askinteger(...)` give the answer to `f(answer)` | a game can't stop and wait |
 | Several lines in a Label | `"\n"`, lines centred by default (`justify="center"`) | `"\n"` too, but lines line up on the left by default | a score or HUD Label doesn't jump around |
 | Outlined / shadowed text | not possible | `Label(..., outline=2)` / `Label(..., shadow=True)` | text stays readable over a game |
@@ -1330,6 +1379,22 @@ Everything here is **added** - code written for v1.0 still works the same.
   `"Pill.Button"`, and a new theme `"classic"`. `Frame(..., relief=...)` (also
   LabelFrame and ScrolledFrame). New example `button_styles_example.py`, new
   test `test_button_styles.py`.
+- Starter examples: a new folder `examples/starters/` with 15 tiny examples that
+  each show one game feature (Tiled map, player and walls, camera, moving,
+  animation, platformer, coins, sound, drag from a menu, gravity, timers,
+  hearts, high scores, snake). `tests/test_examples.py` runs them too.
+- `World(level)` works with no camera: the map is drawn where it is in Tiled and
+  doesn't scroll (add one later with `world.camera = camera`). `camera` only
+  gained a default, so `World(level, camera)` works exactly the same. New test
+  `test_starters.py`.
+
+**v1.2** (the library now has `__version__ = "1.2"`)
+- New colour picker: `askcolor(title, initialcolor=..., command=...)` (also
+  `askcolour` and `initialcolour`) and the class `ColorChooser` (also
+  `ColourChooser`). Red / Green / Blue sliders, a preview square, a hex box that
+  keeps in step with them, OK / Cancel. The answer is `((r, g, b), "#rrggbb")`
+  or `(None, None)`, like tkinter. New example `askcolor_example.py`, new test
+  `test_askcolor.py`. Nothing else changed.
 
 ## Example art
 
@@ -1342,7 +1407,7 @@ licence file goes with it.
 ## Testing
 
 Run the files in `tests/` to check the library works.
-`tests/test_examples.py` runs every example for a couple of seconds.
+`tests/test_examples.py` runs every example (and every starter) for a couple of seconds.
 The example sounds in `examples/assets/sounds/` were generated for this library
 and are free to use. It prints
 `ALL TESTS PASS` if everything is OK.
