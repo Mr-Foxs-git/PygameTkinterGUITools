@@ -48,7 +48,7 @@ def clear_box(picker):
         picker.handle_event(key(pg.K_BACKSPACE))
 
 
-check("version number", g.__version__ == "1.2")
+check("version number", g.__version__ == "1.3")
 
 # ---------- starting colours ----------
 check("start from a string", g.askcolor(initialcolor="#ee7933").get() == (238, 121, 51))

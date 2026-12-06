@@ -4,7 +4,7 @@
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>f455a13a-f7b3-42d7-99ec-a801e987b2df</ProjectGuid>
     <ProjectHome>.</ProjectHome>
-    <StartupFile>examples\button_styles_example.py</StartupFile>
+    <StartupFile>examples\tiled_example.py</StartupFile>
     <SearchPath>
     </SearchPath>
     <WorkingDirectory>.</WorkingDirectory>
@@ -38,6 +38,8 @@
     <Compile Include="tests\test_window_hotkeys_label.py" />
     <Compile Include="examples\popup_example.py" />
     <Compile Include="examples\sprite_example.py" />
+    <Compile Include="examples\code_editor_example.py" />
+    <Compile Include="examples\console_example.py" />
     <Compile Include="examples\textbox_example.py" />
     <Compile Include="examples\tiled_example.py" />
     <Compile Include="tests\test_examples.py" />
@@ -96,6 +98,8 @@
     <Compile Include="tests\test_cursor.py" />
     <Compile Include="tests\test_button_styles.py" />
     <Compile Include="tests\test_askcolor.py" />
+    <Compile Include="tests\test_code_editor.py" />
+    <Compile Include="tests\test_console.py" />
     <Compile Include="examples\starters\animation.py" />
     <Compile Include="examples\starters\collect_coins.py" />
     <Compile Include="examples\starters\drag_1_from_menu.py" />

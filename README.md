@@ -130,6 +130,8 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | Make clickable buttons | [`button_example.py`](examples/button_example.py) |
 | Make buttons look 3D (raised, sunken) or modern (lift, outline, pill), and the grey "classic" theme | [`button_styles_example.py`](examples/button_styles_example.py) |
 | Let the player type (e.g. their name) | [`textbox_example.py`](examples/textbox_example.py) |
+| A console: scrolling output, red errors, typing answers on the question's line (a guessing game) | [`console_example.py`](examples/console_example.py) |
+| A code editor: syntax colours, line numbers, auto-indent, undo, find and replace, matching brackets | [`code_editor_example.py`](examples/code_editor_example.py) |
 | A form: passwords, hints, numbers only, type-to-search lists, choose several, hold-to-repeat buttons, "type your name" boxes | [`form_example.py`](examples/form_example.py) |
 | Make a menu that shows / hides | [`frame_example.py`](examples/frame_example.py) |
 | Show a pop-up message (Game Over...) | [`popup_example.py`](examples/popup_example.py) |
@@ -215,6 +217,8 @@ and move, hide and update with it.
 | `Label` | Displays text (it can shrink, cut or wrap long text to fit, and fade when it changes) |
 | `Button` | A clickable button that runs a `command` function: flat, classic 3D (`relief=`) or modern (`lift=`, `outline=`, pill) |
 | `TextBox` | A box the player can type into (like tkinter `Entry`) |
+| `Console` | Scrolling output (errors in red) where the player types answers on the question's line, like the Python console |
+| `CodeEditor` | A multi-line editor for Python code (like tkinter `Text`): syntax colours, line numbers, undo, find and replace |
 | `Popup` | A pop-up window with a title and close button |
 | `MessageBox`, `askyesno()`, `askyesnocancel()`, `askokcancel()`, `showinfo()` | Ready-made question boxes (like tkinter's `messagebox`) |
 | `askstring()`, `askinteger()` | Question boxes the player types into (like tkinter's `simpledialog`) |
@@ -367,6 +371,82 @@ age_box = TextBox(50, 200, max_chars=3, allowed="digits", on_change=check_age)
 ```
 `allowed` can be `"digits"`, `"letters"` or your own characters, e.g. `"0123456789."`.
 `on_change` runs (no arguments) every time the text changes.
+
+### Console
+```python
+def answered():                          # runs when Enter is pressed
+    console.writeln("Hello " + console.get())   # get() = the line just typed
+
+console = Console(20, 70, 760, 440, on_enter=answered, input_enabled=True)
+console.write("What is your name? ")     # no "\n": the player types on this line
+console.writeln("Oops!", tag="error")    # red; tag="info" is grey, "input" blue
+console.focus_set()                      # start typing without clicking first
+console.handle_event(event)              # in handle_inputs()
+console.update(tick)                     # cursor blink
+console.draw(screen)                     # in draw_game()
+console.clear()
+everything = console.get_all()
+```
+Text already in the console can't be edited: only the line being typed.
+Output written while the player is typing goes above, and their half-typed
+answer moves down. Long lines scroll sideways (Shift + mouse wheel), or use
+`wrap=True`. Only the newest `max_lines=5000` lines are kept, so an endless
+loop of `write()` can't freeze the game. Drag over text and press **Ctrl+C**
+to copy, **Ctrl+A** selects everything, **Ctrl+V** pastes into the typing line.
+Typed text can be selected (mouse or Shift + arrows) and then deleted, cut
+(**Ctrl+X**) or typed over.
+The font is fixed-width (Consolas on Windows) unless you give `font_name`.
+
+### CodeEditor
+```python
+editor = CodeEditor(20, 20, 860, 520, text="print('Hello')\n", on_change=changed)
+editor.handle_event(event)      # in handle_inputs()
+editor.update(tick)             # cursor blink
+editor.draw(screen)             # in draw_game()
+
+code = editor.get()             # all the text (no extra "\n" at the end)
+editor.set_text(file_text)      # e.g. after opening a file (undo starts again)
+line, column = editor.cursor_position()      # both counted from 1
+editor.goto_line(12)            # move to line 12 and show it
+editor.mark_line(12)            # tint line 12, e.g. where an error is
+editor.edit_modified()          # True if changed since edit_modified(False)
+editor.find("score")            # select the next "score"
+editor.replace_all("score", "points")
+editor.config(font_size=28)     # zoom
+```
+| Keys | What they do |
+|---|---|
+| Enter | New line with the same indent, plus 4 spaces after a line ending in `:` |
+| Tab / Shift+Tab | 4 spaces, or indent / unindent every selected line |
+| Backspace in the indent | Removes 4 spaces at a time |
+| Home | First letter of the line; press again for the very start |
+| Ctrl + arrows | A word at a time; Ctrl+Home / Ctrl+End = start / end |
+| Shift + any move, mouse drag | Select (double-click = a word, triple-click = a line) |
+| Ctrl+A / C / X / V | Select all, copy, cut, paste |
+| Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) | Undo (a word at a time), redo |
+| Ctrl+/ | Comment or uncomment the selected lines |
+| Ctrl+F, Ctrl+H | Find, Find and Replace (Enter / F3 = next, Shift+Enter = previous, Tab = other box, Escape = close) |
+
+Next to the cursor, a bracket and its partner are outlined. A bracket with
+no partner is shaded red (except on the line you are typing), which catches
+a very common `SyntaxError`. Brackets in strings and comments are ignored.
+
+Code is coloured like IDLE or Visual Studio: keywords, built-in functions
+(`print`, `len`...), strings, comments, numbers, new function and class names,
+and `True` / `False` / `None`. Colours come from each theme and can be changed
+like any option, e.g. `CodeEditor(..., comment_fg=(0, 150, 0))` or
+`Style().configure("CodeEditor", keyword_fg=(200, 0, 0))`. Half-typed code
+never breaks the colouring, and it waits until you pause typing so long files
+stay fast. `syntax=None` turns it off for plain text.
+
+### Copy and paste (clipboard)
+```python
+clipboard_set("Score: 120")      # like tkinter's clipboard_clear() + clipboard_append()
+text = clipboard_get()           # "" if there is nothing to paste
+```
+These work with other programs too (Notepad, a web browser). pygame has no
+simple clipboard, so the library tries pygame's, then tkinter's; if neither
+works, copy and paste still works inside your own game.
 
 ### Frame and Popup
 ```python
@@ -1164,6 +1244,14 @@ often trip students up. Everything here is deliberate.
 | See-through Frame | not possible | `bg=""` | layouts over a game background |
 | Frames and size | shrink to fit their contents | grow to fit when no `width` / `height` is given | the same idea, but you can also fix the size |
 | Style changes | `ttk.Style` | `Style()` - also changes widgets that already exist | live theme switching |
+| Positions in a `Text` | `"1.0"` strings: lines from 1, columns from 0 | `cursor_position()` gives `(line, column)`, both from 1; `goto_line(12)` | matches the line numbers on screen and in error messages |
+| Getting all the text | `text.get("1.0", END)` adds an extra `"\n"` | `editor.get()` gives exactly what was typed | no hidden newline bugs |
+| Undo in a `Text` | off unless `undo=True` | on (`undo=False` to turn off) | students expect Ctrl+Z to work |
+| Tab key in a `Text` | types a Tab character | 4 spaces (or indents the selected lines) | avoids Python's mixed tabs and spaces error |
+| Ctrl+A in a `Text` | doesn't select everything on Windows | selects everything | what students expect |
+| Code when a `Text` changes | `bind("<<Modified>>", f)` and reset the flag | `on_change=f` (no arguments) | the same as TextBox |
+| A console for typed answers | not provided: an `Entry` plus your own code | `Console(..., on_enter=f)`: the player types on the question's line, earlier text can't be edited | one widget that works like the Python console |
+| Copy to the clipboard | `root.clipboard_clear()` then `root.clipboard_append(text)` | `clipboard_set(text)` (and `clipboard_get()`) - no window needed | one call |
 | Health as hearts | no widget for it; a `ttk.Progressbar` with pictures stretches them and cuts hearts at any percent | `HeartsBar` draws whole and half hearts and reads a `Health` | looks like real games, no maths needed |
 | Typewriter text (one letter at a time) | not built in - you write an `after()` loop that adds a letter and reschedules itself | `Message(..., type_speed=30, type_sound=...)`; a click or Space shows the rest | game dialogue in one option |
 | Conversations with choices | no widget for it; `messagebox` / `simpledialog` stop the program until answered, and tkinter's "Dialog" means a question window | `Dialogue(script=...)` never stops the game; choices jump to parts of a script (a dict or JSON file); `on_end=` like a `command` | games need talking without freezing; writing the words is separate from the code |
@@ -1204,8 +1292,8 @@ often trip students up. Everything here is deliberate.
 | Changing a Label's text smoothly | not possible | `Label(..., fade_ms=400)` cross-fades the old and new text | e.g. a "now playing" title that fades to the next song |
 | Going back to idle after an attack | (pygame) check every frame whether the animation has ended | `play_once("attack", then="idle")`, `on_finish=`, `animator.busy` | less code in `update()` |
 
-**Things tkinter has that this library doesn't (yet):** multi-line text
-editing (`Text`), `Canvas` drawing items, and Shift / Ctrl-click choosing
+**Things tkinter has that this library doesn't (yet):** `Text` with fonts
+and colours mixed (CodeEditor is for code), `Canvas` drawing items, and Shift / Ctrl-click choosing
 in a Listbox (`selectmode="extended"`).
 
 ## Changes since v1.0
@@ -1395,6 +1483,31 @@ Everything here is **added** - code written for v1.0 still works the same.
   keeps in step with them, OK / Cancel. The answer is `((r, g, b), "#rrggbb")`
   or `(None, None)`, like tkinter. New example `askcolor_example.py`, new test
   `test_askcolor.py`. Nothing else changed.
+
+**v1.3** (`__version__ = "1.3"`)
+- New `Console` widget: scrolling output with `write()` / `writeln()`, tags
+  for errors (red), typed input and info lines, typing on the prompt's line
+  with `on_enter=` and `get()`, selecting typed text to delete, cut or
+  type over it, a size limit (`max_lines`), sideways scrolling
+  or `wrap=True`, mouse selection and Ctrl+C / Ctrl+A / Ctrl+V, `focus_set()`.
+  Every theme has Console colours.
+- New `CodeEditor` widget: line numbers, auto-indent, Tab / Shift+Tab
+  indenting, Ctrl+/ comments, undo / redo a word at a time, find and replace
+  bar (Ctrl+F / Ctrl+H, also `find()` and `replace_all()`), matching bracket
+  outlines and unmatched brackets in red, syntax colours from Python's own
+  `tokenize` module (no new packages), `goto_line()`, `mark_line()`,
+  `cursor_position()`, `edit_modified()`, `on_change=`. Every theme has
+  CodeEditor colours.
+- `FocusGroup` gives every key to a Console or CodeEditor being typed in
+  (a CodeEditor keeps Tab for indenting; Escape stops typing). Nothing
+  changes for other widgets.
+- New `clipboard_get()` and `clipboard_set()` (pygame's clipboard, then
+  tkinter's, then one inside the game).
+- Held keys repeat while a Console is being typed in, then the game's own
+  `pg.key.set_repeat()` setting comes back.
+- New examples `console_example.py` and `code_editor_example.py`, new tests
+  `test_console.py` and `test_code_editor.py`. The version
+  check in `test_askcolor.py` now expects "1.3". Nothing else changed.
 
 ## Example art
 

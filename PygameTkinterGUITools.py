@@ -8,6 +8,8 @@ Written by Adam Fox (Greater Shepparton Secondary College).
 GUI widgets work like tkinter / ttk:
     Label, Button, TextBox, Checkbutton, Radiobutton, Scale, Spinbox,
     Listbox, Message, Progressbar, Combobox, Separator,
+    Console (program output with typing on the prompt line)
+    CodeEditor (multi-line Python editor with line numbers, find / replace)
     Frame, LabelFrame, Notebook, Popup
     MessageBox, askyesno, askstring, askinteger ... (question boxes)
     askcolor / askcolour, ColorChooser         (colour picker)
@@ -30,6 +32,7 @@ Spawning: Spawner (enemies / coins every few seconds), Waves.
 More widgets: ScrolledFrame, Table (with tree view and editing), Menu.
 Effects: ParticleEmitter, Particles (ready-made effects). Chain (snakes, followers).
 Sound: init_audio, Audio, SoundEffect, Music.
+Clipboard: clipboard_get, clipboard_set.
 
 Every object uses the same methods, so they all go in the same place in
 your game loop:
@@ -50,7 +53,7 @@ Options you leave out come from the Style (see the Style class).
 import sys
 import pygame as pg
 
-__version__ = "1.2"      # see "Changes since v1.0" in README.md
+__version__ = "1.3"      # see "Changes since v1.0" in README.md
 
 # Some common colours
 WHITE = (255, 255, 255)
@@ -475,6 +478,20 @@ THEMES = {
                         "border_width": 0, "border_radius": "pill"},
         "TextBox": {"fg": BLACK, "bg": (230, 230, 230), "border_color": (100, 100, 100),
                     "label_fg": WHITE, "placeholder_fg": (140, 140, 140)},
+        "CodeEditor": {"fg": (30, 30, 30), "bg": (252, 252, 252), "select_bg": (180, 205, 255),
+                       "line_number_fg": (140, 140, 140), "line_number_bg": (236, 236, 240),
+                       "current_line_bg": (238, 243, 255), "error_line_bg": (255, 200, 200),
+                       "match_bg": (255, 228, 130), "bracket_color": (40, 120, 220),
+                       "keyword_fg": (0, 0, 200), "builtin_fg": (120, 40, 160),
+                       "string_fg": (170, 60, 0), "comment_fg": (0, 128, 0),
+                       "number_fg": (0, 120, 120), "definition_fg": (0, 100, 170),
+                       "constant_fg": (0, 0, 200),
+                       "border_color": (100, 100, 100), "border_width": 2, "padding": 4,
+                       "font_size": 20},
+        "Console": {"fg": (230, 230, 230), "bg": (30, 30, 30), "error_fg": (255, 110, 110),
+                    "input_fg": (120, 200, 255), "info_fg": (150, 150, 150),
+                    "select_bg": (70, 100, 160), "border_color": (100, 100, 100),
+                    "border_width": 2, "padding": 6, "font_size": 20},
         "Checkbutton": {"bg": None, "box_bg": WHITE, "check_color": (40, 120, 220)},
         "Radiobutton": {"bg": None, "box_bg": WHITE, "check_color": (40, 120, 220)},
         "Scale": {"bg": None},
@@ -510,6 +527,18 @@ THEMES = {
               "select_bg": (80, 100, 200)},
         "Button": {"fg": (230, 230, 240), "bg": (60, 70, 110), "hover_bg": (85, 100, 160),
                    "border_radius": 6},
+        "CodeEditor": {"fg": (225, 225, 235), "bg": (25, 25, 32), "select_bg": (60, 80, 150),
+                       "line_number_fg": (120, 120, 140), "line_number_bg": (32, 32, 42),
+                       "current_line_bg": (38, 38, 52), "error_line_bg": (110, 40, 45),
+                       "match_bg": (110, 95, 30), "bracket_color": (110, 140, 255),
+                       "keyword_fg": (120, 160, 255), "builtin_fg": (220, 160, 255),
+                       "string_fg": (240, 170, 120), "comment_fg": (110, 190, 110),
+                       "number_fg": (150, 220, 200), "definition_fg": (240, 220, 130),
+                       "constant_fg": (120, 160, 255),
+                       "border_color": (90, 90, 110)},
+        "Console": {"fg": (230, 230, 240), "bg": (20, 20, 26), "error_fg": (255, 120, 120),
+                    "input_fg": (130, 170, 255), "info_fg": (150, 150, 170),
+                    "border_color": (90, 90, 110)},
         "TextBox": {"fg": (230, 230, 240), "bg": (25, 25, 32), "border_color": (90, 90, 110),
                     "label_fg": (230, 230, 240)},
         "Checkbutton": {"box_bg": (25, 25, 32), "check_color": (110, 140, 255)},
@@ -533,6 +562,18 @@ THEMES = {
               "select_bg": (255, 60, 160)},
         "Button": {"fg": (255, 255, 255), "bg": (0, 0, 0), "hover_bg": (255, 60, 160),
                    "border_color": (255, 255, 255), "border_width": 3},
+        "CodeEditor": {"fg": (0, 255, 0), "bg": (0, 0, 0), "select_bg": (90, 40, 90),
+                       "line_number_fg": (255, 60, 160), "line_number_bg": (20, 20, 20),
+                       "current_line_bg": (25, 25, 25), "error_line_bg": (120, 0, 60),
+                       "match_bg": (80, 80, 0), "bracket_color": (0, 255, 255),
+                       "keyword_fg": (255, 60, 160), "builtin_fg": (0, 255, 255),
+                       "string_fg": (255, 255, 0), "comment_fg": (150, 150, 150),
+                       "number_fg": (255, 160, 0), "definition_fg": (255, 255, 255),
+                       "constant_fg": (255, 60, 160),
+                       "border_color": (255, 255, 255)},
+        "Console": {"fg": (0, 255, 0), "bg": (0, 0, 0), "error_fg": (255, 60, 160),
+                    "input_fg": (0, 255, 255), "info_fg": (170, 170, 170),
+                    "select_bg": (90, 40, 90), "border_color": (255, 255, 255)},
         "TextBox": {"fg": (0, 255, 0), "bg": (0, 0, 0), "border_color": (255, 255, 255),
                     "label_fg": (255, 255, 255)},
         "Checkbutton": {"box_bg": (0, 0, 0), "check_color": (0, 255, 0)},
@@ -564,6 +605,19 @@ THEMES = {
         "Button": {"fg": BLACK, "bg": (255, 230, 0), "hover_bg": WHITE,
                    "active_bg": (0, 255, 255), "font_size": 32, "border_color": WHITE,
                    "border_width": 3},
+        "CodeEditor": {"fg": WHITE, "bg": BLACK, "select_bg": (0, 0, 160),
+                       "line_number_fg": (255, 230, 0), "line_number_bg": (30, 30, 30),
+                       "current_line_bg": (40, 40, 40), "error_line_bg": (150, 0, 0),
+                       "match_bg": (120, 100, 0), "bracket_color": (0, 255, 255),
+                       "keyword_fg": (0, 255, 255), "builtin_fg": (255, 230, 0),
+                       "string_fg": (140, 255, 140), "comment_fg": (190, 190, 190),
+                       "number_fg": (255, 170, 255), "definition_fg": (255, 230, 0),
+                       "constant_fg": (0, 255, 255),
+                       "border_color": (255, 230, 0), "border_width": 3, "font_size": 24},
+        "Console": {"fg": WHITE, "bg": BLACK, "error_fg": (255, 120, 120),
+                    "input_fg": (255, 230, 0), "info_fg": (0, 255, 255),
+                    "select_bg": (0, 0, 160), "border_color": (255, 230, 0),
+                    "border_width": 3, "font_size": 24},
         "TextBox": {"fg": BLACK, "bg": WHITE, "border_color": (255, 230, 0),
                     "label_fg": WHITE, "placeholder_fg": (90, 90, 90)},
         "Checkbutton": {"box_bg": WHITE, "check_color": BLACK},
@@ -605,6 +659,18 @@ THEMES = {
                    "border_color": None},
         "Outline.Button": {"border_color": (0, 0, 128)},   # navy, so it shows on grey
         "Pill.Button": {"fg": WHITE, "bg": (0, 0, 128)},
+        "CodeEditor": {"fg": BLACK, "bg": WHITE, "select_bg": (170, 190, 230),
+                       "line_number_fg": (100, 100, 100), "line_number_bg": (212, 208, 200),
+                       "current_line_bg": (235, 235, 245), "error_line_bg": (255, 190, 190),
+                       "match_bg": (255, 255, 150), "bracket_color": (0, 0, 128),
+                       "keyword_fg": (0, 0, 160), "builtin_fg": (128, 0, 128),
+                       "string_fg": (128, 0, 0), "comment_fg": (0, 110, 0),
+                       "number_fg": (0, 110, 110), "definition_fg": (0, 0, 160),
+                       "constant_fg": (0, 0, 160),
+                       "border_color": (128, 128, 128)},
+        "Console": {"fg": BLACK, "bg": WHITE, "error_fg": (190, 0, 0),
+                    "input_fg": (0, 0, 160), "info_fg": (100, 100, 100),
+                    "select_bg": (170, 190, 230), "border_color": (128, 128, 128)},
         "TextBox": {"fg": BLACK, "bg": WHITE, "border_color": (128, 128, 128),
                     "label_fg": BLACK},
         "Checkbutton": {"box_bg": WHITE, "check_color": BLACK},
@@ -2230,6 +2296,1987 @@ class TextBox(Widget):
             pg.draw.line(screen, self.cget("fg"), (cursor_x, text_y),
                          (cursor_x, text_y + font.get_height()), 2)
         self._draw_focus(screen, box)
+
+
+# ================================
+# Clipboard (copy and paste)
+# ================================
+
+_clipboard_text = ""      # used when the computer's clipboard can't be reached
+_clipboard_tk = None      # a hidden tkinter window, only made if it is needed
+
+
+def clipboard_set(text):
+    """
+    Put text on the clipboard, so Ctrl+V pastes it (here or in another program).
+    Named like tkinter's root.clipboard_append().
+
+    pygame has no simple clipboard functions, so this tries pygame.scrap
+    first, then tkinter's clipboard. If neither works (e.g. no window yet)
+    the text is still kept, so copy and paste inside your game always works.
+    """
+    global _clipboard_text
+    _clipboard_text = str(text)
+    if _scrap_set(_clipboard_text):
+        return
+    _tk_clipboard_set(_clipboard_text)
+
+
+def clipboard_get():
+    """Return the text on the clipboard ("" if there is none)."""
+    text = _scrap_get()
+    if text is None:
+        text = _tk_clipboard_get()
+    if text is None:
+        text = _clipboard_text
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _scrap_ready():
+    """pygame.scrap needs a window, and init() once."""
+    try:
+        import pygame.scrap as scrap
+        if pg.display.get_surface() is None:
+            return None
+        if not scrap.get_init():
+            scrap.init()
+        return scrap
+    except Exception:              # no scrap module, or it can't start here
+        return None
+
+
+def _scrap_set(text):
+    scrap = _scrap_ready()
+    if scrap is None:
+        return False
+    try:
+        scrap.put(pg.SCRAP_TEXT, text.encode("utf-8"))
+        return True
+    except Exception:
+        return False
+
+
+def _scrap_get():
+    scrap = _scrap_ready()
+    if scrap is None:
+        return None
+    try:
+        data = scrap.get(pg.SCRAP_TEXT)
+    except Exception:
+        return None
+    if data is None:
+        return None
+    if isinstance(data, bytes):
+        data = data.decode("utf-8", errors="replace")
+    return data.rstrip("\x00")
+
+
+def _tk_window():
+    """A hidden tkinter window, used only for its clipboard."""
+    global _clipboard_tk
+    if _clipboard_tk is None:
+        try:
+            import tkinter
+            _clipboard_tk = tkinter.Tk()
+            _clipboard_tk.withdraw()
+        except Exception:          # no tkinter, or no screen to open it on
+            _clipboard_tk = False
+    return _clipboard_tk or None
+
+
+def _tk_clipboard_set(text):
+    window = _tk_window()
+    if window is None:
+        return False
+    try:
+        window.clipboard_clear()
+        window.clipboard_append(text)
+        window.update()            # makes the copy stick on Windows
+        return True
+    except Exception:
+        return False
+
+
+def _tk_clipboard_get():
+    window = _tk_window()
+    if window is None:
+        return None
+    try:
+        return window.clipboard_get()
+    except Exception:              # the clipboard is empty or holds a picture
+        return None
+
+
+# ================================
+# Code font and key repeat (used by Console and CodeEditor)
+# ================================
+
+# Fixed-width fonts (every letter the same width), so code lines up.
+# The first one installed on this computer is used.
+CODE_FONTS = ("consolas", "cascadiamono", "couriernew", "dejavusansmono",
+              "liberationmono", "menlo", "monospace")
+_code_font = []
+
+
+def _code_font_name():
+    """The first fixed-width font in CODE_FONTS on this computer (or None)."""
+    if not _code_font:
+        if not pg.font.get_init():
+            pg.font.init()
+        found = None
+        for name in CODE_FONTS:
+            if pg.font.match_font(name):
+                found = name
+                break
+        _code_font.append(found)
+    return _code_font[0]
+
+
+class _KeyRepeat:
+    """
+    pygame doesn't repeat a key that is held down. A text area turns repeat
+    on while it is being typed in (so holding Backspace keeps deleting), then
+    puts back whatever the game had before, so game controls never change.
+    """
+    owner = None
+    saved = (0, 0)
+
+    @classmethod
+    def claim(cls, widget):
+        if cls.owner is None:
+            cls.saved = pg.key.get_repeat()     # the game's own setting
+        pg.key.set_repeat(400, 35)              # wait 0.4 s, then 28 a second
+        cls.owner = widget
+
+    @classmethod
+    def release(cls, widget):
+        if cls.owner is widget:
+            pg.key.set_repeat(*cls.saved)
+            cls.owner = None
+
+
+# ================================
+# _TextArea (shared by Console and CodeEditor)
+# ================================
+
+class _TextArea(Widget):
+    """
+    The parts Console and CodeEditor share: a box of lines drawn in a
+    fixed-width font, with scroll bars, mouse wheel, selecting with the
+    mouse or Shift + keys, copy, key repeat and a blinking cursor.
+
+    Positions are (line, column), both counted from 0 inside the code.
+    Because the font is fixed-width, column c is always at c * char width.
+    Students don't use this class directly.
+    """
+
+    takes_focus = True
+    BAR = 12                 # scroll bar thickness in pixels
+
+    def __init__(self, x, y, width, height, center=False, visible=True,
+                 style=None, state="normal"):
+        super().__init__(x, y, width, height, center, visible, style, state)
+        self._typing = False
+        self.scroll_y = 0            # first row showing
+        self.scroll_x = 0            # pixels scrolled sideways
+        self.wrap = False
+        self.anchor = None           # where a selection started, or None
+        self.insert_pos = (0, 0)     # the cursor (line, column)
+        self.cursor_visible = True
+        self.cursor_timer = 0
+        self._rows_cache = None
+        self._dragging = False
+        self._bar_drag = None
+        self._hbar_drag = None
+        self._clicks = (0, 0, (0, 0))   # time, count, position (double / triple click)
+
+    # The shared scroll bar code (like Listbox's) moves widget.scroll
+    @property
+    def scroll(self):
+        return self.scroll_y
+
+    @scroll.setter
+    def scroll(self, row):
+        self.scroll_y = row
+
+    # ---- typing on / off (key repeat follows it) ----
+    @property
+    def typing(self):
+        return self._typing
+
+    @typing.setter
+    def typing(self, on):
+        self._typing = bool(on)
+        if self._typing:
+            _KeyRepeat.claim(self)
+            self.cursor_visible, self.cursor_timer = True, 0
+        else:
+            _KeyRepeat.release(self)
+
+    def focus_set(self):
+        """Start typing here straight away (like tkinter's focus_set())."""
+        self.typing = True
+
+    def focus_action(self, action):
+        if action == "activate":
+            self.typing = True
+            return True
+        return False
+
+    # ---- things the subclass supplies ----
+    def _line_count(self):
+        return 0
+
+    def _line_text(self, line):
+        return ""
+
+    # ---- font and sizes ----
+    def _font(self):
+        name = self.cget("font_name") or _code_font_name()
+        return get_font(name, self.cget("font_size"), self.cget("font_style"))
+
+    def _char_size(self):
+        font = self._font()
+        return font.size("M")[0], font.get_linesize()
+
+    def _gutter_width(self):
+        """Space on the left before the text (CodeEditor puts line numbers there)."""
+        return 0
+
+    def _text_rect(self, offset=(0, 0)):
+        """Where the text goes: inside the border and padding, beside the scroll bars."""
+        r = self.get_rect(offset)
+        pad = self.cget("padding") or 0
+        border = self.cget("border_width") or 1
+        inner = r.inflate(-2 * (pad + border), -2 * (pad + border))
+        inner.x += self._gutter_width()
+        inner.width -= self._gutter_width() + self.BAR
+        if not self.wrap:
+            inner.height -= self.BAR
+        return inner
+
+    def _visible_rows(self):
+        return max(1, self._text_rect().height // self._char_size()[1])
+
+    def _visible_columns(self):
+        return max(1, self._text_rect().width // self._char_size()[0])
+
+    # ---- rows: one per line, or several per line when wrapping ----
+    def _changed(self):
+        """Call after the text changes."""
+        self._rows_cache = None
+
+    def _row_count(self):
+        if not self.wrap:
+            return self._line_count()           # one row per line: no need to work it out
+        return len(self._rows())
+
+    def _row(self, index):
+        """(line, first column, end column) of one row."""
+        if not self.wrap:
+            return (index, 0, len(self._line_text(index)))
+        return self._rows()[index]
+
+    def _rows(self):
+        """A list of (line, first column, end column) for each row (used when wrapping)."""
+        if self._rows_cache is None:
+            rows = []
+            width = self._visible_columns() if self.wrap else None
+            for line in range(self._line_count()):
+                length = len(self._line_text(line))
+                if width is None or length <= width:
+                    rows.append((line, 0, length))
+                else:
+                    for start in range(0, length, width):
+                        rows.append((line, start, min(length, start + width)))
+            self._rows_cache = rows
+            self._rows_width = width
+        return self._rows_cache
+
+    def _row_of(self, pos):
+        """Which row a (line, column) position is drawn on."""
+        line, col = pos
+        if not self.wrap:
+            return max(0, min(line, self._line_count() - 1))
+        rows = self._rows()
+        for index, (row_line, start, end) in enumerate(rows):
+            if row_line == line and (start <= col < end or (col == end and
+                    (index + 1 == len(rows) or rows[index + 1][0] != line))):
+                return index
+        return len(rows) - 1
+
+    def _longest_line(self):
+        """Length of the longest line (Console keeps its own count, for speed)."""
+        return max((len(self._line_text(i)) for i in range(self._line_count())), default=0)
+
+    def _most_scroll_y(self):
+        return max(0, self._row_count() - self._visible_rows())
+
+    def _most_scroll_x(self):
+        if self.wrap:
+            return 0
+        width = self._longest_line() * self._char_size()[0] + self._char_size()[0]
+        return max(0, width - self._text_rect().width)
+
+    def _clamp_scroll(self):
+        self.scroll_y = max(0, min(self._most_scroll_y(), self.scroll_y))
+        self.scroll_x = max(0, min(self._most_scroll_x(), self.scroll_x))
+
+    def at_bottom(self):
+        """True if the last line is showing."""
+        return self.scroll_y >= self._most_scroll_y()
+
+    def see(self, pos):
+        """Scroll so that the (line, column) position is showing."""
+        row = self._row_of(pos)
+        shown = self._visible_rows()
+        if row < self.scroll_y:
+            self.scroll_y = row
+        elif row >= self.scroll_y + shown:
+            self.scroll_y = row - shown + 1
+        if not self.wrap:
+            char_w = self._char_size()[0]
+            x = pos[1] * char_w
+            room = self._text_rect().width
+            if x < self.scroll_x:
+                self.scroll_x = max(0, x - room // 3)
+            elif x > self.scroll_x + room - char_w:
+                self.scroll_x = x - room + room // 3
+        self._clamp_scroll()
+
+    # ---- positions and selection ----
+    def _pos_at(self, mouse, offset=(0, 0)):
+        """The (line, column) under a mouse position."""
+        area = self._text_rect(offset)
+        char_w, line_h = self._char_size()
+        count = self._row_count()
+        if not count:
+            return (0, 0)
+        row = self.scroll_y + (mouse[1] - area.y) // line_h
+        row = max(0, min(count - 1, row))
+        line, start, end = self._row(row)
+        col = start + round((mouse[0] - area.x + self.scroll_x) / char_w)
+        return (line, max(start, min(end, col)))
+
+    def _selection(self):
+        """(start, end) of the selection in order, or None."""
+        if self.anchor is None or self.anchor == self.insert_pos:
+            return None
+        return min(self.anchor, self.insert_pos), max(self.anchor, self.insert_pos)
+
+    def _text_between(self, start, end):
+        (line1, col1), (line2, col2) = start, end
+        if line1 == line2:
+            return self._line_text(line1)[col1:col2]
+        parts = [self._line_text(line1)[col1:]]
+        parts += [self._line_text(i) for i in range(line1 + 1, line2)]
+        parts.append(self._line_text(line2)[:col2])
+        return "\n".join(parts)
+
+    def get_selection(self):
+        """The selected text ("" if nothing is selected)."""
+        chosen = self._selection()
+        return self._text_between(*chosen) if chosen else ""
+
+    def select_all(self):
+        last = max(0, self._line_count() - 1)
+        self.anchor = (0, 0)
+        self.insert_pos = (last, len(self._line_text(last)))
+
+    def selection_clear(self):
+        self.anchor = None
+
+    def copy(self):
+        """Copy the selection to the clipboard (Ctrl+C)."""
+        text = self.get_selection()
+        if text:
+            clipboard_set(text)
+
+    def _word_at(self, pos):
+        """(start, end) columns of the word at a position (for double-click)."""
+        text = self._line_text(pos[0])
+        start = end = min(pos[1], len(text))
+        is_word = lambda c: c.isalnum() or c == "_"
+        while start > 0 and is_word(text[start - 1]):
+            start -= 1
+        while end < len(text) and is_word(text[end]):
+            end += 1
+        return start, end
+
+    # ---- mouse ----
+    def _bars(self, offset):
+        """(vertical track, thumb), (sideways track, thumb) - either can be None."""
+        r = self.get_rect(offset)
+        area = self._text_rect(offset)
+        border = self.cget("border_width") or 1
+        rows = self._row_count()
+        shown = self._visible_rows()
+        vertical = None
+        if rows > shown:
+            track = pg.Rect(r.right - border - self.BAR, r.y + border,
+                            self.BAR, r.height - 2 * border - (0 if self.wrap else self.BAR))
+            vertical = _scrollbar_rects(track, shown, rows, self.scroll_y)
+        sideways = None
+        most = self._most_scroll_x()
+        if most > 0:
+            track = pg.Rect(area.x, r.bottom - border - self.BAR, area.width, self.BAR)
+            total = area.width + most
+            thumb_w = max(20, track.width * area.width // total)
+            thumb_x = track.x + (track.width - thumb_w) * self.scroll_x // most
+            sideways = (track, pg.Rect(thumb_x, track.y, thumb_w, self.BAR))
+        return vertical, sideways
+
+    def _mouse_event(self, event, offset):
+        """Scroll bars, wheel, click and drag to select. True if used."""
+        r = self.get_rect(offset)
+        vertical, sideways = self._bars(offset)
+        if vertical and _scrollbar_event(self, event, *vertical, self._visible_rows(),
+                                         self._row_count()):
+            return True
+        if sideways:
+            track, thumb = sideways
+            if event.type == pg.MOUSEBUTTONDOWN and event.button == 1 and track.collidepoint(event.pos):
+                self._hbar_drag = (event.pos[0], self.scroll_x) if thumb.collidepoint(event.pos) else None
+                if not self._hbar_drag:
+                    step = track.width if event.pos[0] > thumb.centerx else -track.width
+                    self.scroll_x += step
+                    self._clamp_scroll()
+                return True
+        if event.type == pg.MOUSEMOTION and self._hbar_drag and sideways:
+            track, thumb = sideways
+            start_x, start_scroll = self._hbar_drag
+            room = max(1, track.width - thumb.width)
+            self.scroll_x = start_scroll + round((event.pos[0] - start_x) / room * self._most_scroll_x())
+            self._clamp_scroll()
+            return True
+        if event.type == pg.MOUSEBUTTONUP and self._hbar_drag:
+            self._hbar_drag = None
+            return True
+
+        if event.type == pg.MOUSEWHEEL and r.collidepoint(pg.mouse.get_pos()):
+            sideways_wheel = event.x or (pg.key.get_mods() & pg.KMOD_SHIFT and event.y)
+            if sideways_wheel:
+                amount = event.x if event.x else -event.y
+                self.scroll_x += amount * self._char_size()[0] * 4
+            else:
+                self.scroll_y -= event.y * 3
+            self._clamp_scroll()
+            return True
+
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            if not r.collidepoint(event.pos):
+                self.typing = False
+                return False
+            self.typing = True
+            pos = self._pos_at(event.pos, offset)
+            now = pg.time.get_ticks()
+            last_time, count, last_pos = self._clicks
+            count = count + 1 if now - last_time < 400 and last_pos == event.pos else 1
+            self._clicks = (now, count, event.pos)
+            if count == 2:                                  # double-click: a word
+                start, end = self._word_at(pos)
+                self.anchor, self.insert_pos = (pos[0], start), (pos[0], end)
+            elif count >= 3:                                # triple-click: the line
+                self.anchor = (pos[0], 0)
+                self.insert_pos = (pos[0], len(self._line_text(pos[0])))
+            else:
+                if pg.key.get_mods() & pg.KMOD_SHIFT:
+                    self.anchor = self.anchor or self.insert_pos
+                else:
+                    self.anchor = pos
+                self._mouse_moved_to(pos)
+                self._dragging = True
+            return True
+        if event.type == pg.MOUSEMOTION and self._dragging:
+            self._mouse_moved_to(self._pos_at(event.pos, offset))
+            self.see(self.insert_pos)
+            return True
+        if event.type == pg.MOUSEBUTTONUP and event.button == 1 and self._dragging:
+            self._dragging = False
+            return True
+        return False
+
+    def _mouse_moved_to(self, pos):
+        """Clicking or dragging moves the cursor (Console limits where)."""
+        self.insert_pos = pos
+
+    # ---- keys both widgets share ----
+    def _shared_key(self, event):
+        """Ctrl+A, Ctrl+C and the page keys. True if used."""
+        ctrl = event.mod & pg.KMOD_CTRL
+        if ctrl and event.key == pg.K_a:
+            self.select_all()
+            return True
+        if ctrl and event.key in (pg.K_c, pg.K_INSERT):
+            self.copy()
+            return True
+        return False
+
+    # ---- game loop ----
+    def update(self, tick):
+        """Make the cursor blink."""
+        self.cursor_timer += tick
+        if self.cursor_timer >= 500:
+            self.cursor_timer = 0
+            self.cursor_visible = not self.cursor_visible
+
+    def _draw_box(self, screen, offset):
+        """Background, border and scroll bars."""
+        r = self.get_rect(offset)
+        pg.draw.rect(screen, self.cget("bg"), r)
+        vertical, sideways = self._bars(offset)
+        for bar in (vertical, sideways):
+            if bar:
+                track, thumb = bar
+                pg.draw.rect(screen, self.cget("trough_color"), track)
+                pg.draw.rect(screen, self.cget("accent"), thumb, border_radius=4)
+        border = self.cget("border_width") or 1
+        pg.draw.rect(screen, self.cget("border_color"), r, border)
+        self._draw_focus(screen, r)
+
+    def _draw_selection(self, screen, area, row_index, row, y):
+        """Shade the selected part of one row."""
+        chosen = self._selection()
+        if not chosen:
+            return
+        (line1, col1), (line2, col2) = chosen
+        line, start, end = row
+        if line < line1 or line > line2:
+            return
+        first = col1 if line == line1 else 0
+        last = col2 if line == line2 else end + 1        # +1 shows the line break
+        first, last = max(first, start), min(last, end + 1)
+        if last <= first:
+            return
+        char_w, line_h = self._char_size()
+        x = area.x + (first - start) * char_w - (0 if self.wrap else self.scroll_x)
+        pg.draw.rect(screen, self.cget("select_bg"),
+                     (x, y, (last - first) * char_w, line_h))
+
+    def _draw_cursor(self, screen, area, pos):
+        """The blinking line where typing goes."""
+        if not (self.typing and self.cursor_visible and self.active):
+            return
+        row = self._row_of(pos)
+        if not self.scroll_y <= row < self.scroll_y + self._visible_rows():
+            return
+        char_w, line_h = self._char_size()
+        start = self._row(row)[1]
+        x = area.x + (pos[1] - start) * char_w - (0 if self.wrap else self.scroll_x)
+        y = area.y + (row - self.scroll_y) * line_h
+        if area.left <= x <= area.right:
+            pg.draw.line(screen, self.cget("fg"), (x, y), (x, y + line_h - 1), 2)
+
+
+# ================================
+# Console Class
+# ================================
+
+class Console(_TextArea):
+    """
+    A scrolling box that shows a program's output, and lets the player type
+    an answer on the same line as the question, like the real Python console.
+
+    Parameters:
+        x, y, width, height - position and size
+        on_enter       - function to run (no arguments) when Enter is pressed
+                         after typing; console.get() gives the typed line
+        input_enabled  - True to let the player type (default False)
+        max_lines      - most lines kept (default 5000). Older lines are
+                         removed, so an endless print loop can't freeze it.
+        wrap           - False (default): long lines scroll sideways.
+                         True: long lines carry on in the next row.
+        fg             - colour of normal output
+        error_fg       - colour of write(..., tag="error") text (red)
+        input_fg       - colour of what the player typed
+        info_fg        - colour of write(..., tag="info") text
+        bg, select_bg, border_color, border_width, padding,
+        font_name, font_size, font_style - as for other widgets. The font
+                         is fixed-width (Consolas on Windows) unless you
+                         give a font_name.
+        state          - "disabled" stops typing and selecting
+
+    Methods:
+        write(text, tag="output")  add text exactly as given ("\\n" starts a
+                                   new line; no "\\n" keeps the cursor there)
+        writeln(text)              write a whole line
+        get()                      the line the player last typed (after Enter)
+        get_all()                  all the text in the console
+        clear()                    empty it
+        focus_set()                start typing without clicking first
+        see_end()                  scroll to the newest line
+
+    Example:
+        def answered():
+            console.writeln("Hello " + console.get())
+        console = Console(20, 20, 600, 300, on_enter=answered, input_enabled=True)
+        console.write("What is your name? ")
+        console.focus_set()
+    """
+
+    TAGS = ("output", "error", "input", "info")
+
+    def __init__(self, x, y=0, width=600, height=300, on_enter=None,
+                 input_enabled=False, max_lines=5000, wrap=False,
+                 fg=None, bg=None, error_fg=None, input_fg=None, info_fg=None,
+                 select_bg=None, border_color=None, border_colour=None,
+                 border_width=None, padding=None, font_name=None, font_size=None,
+                 font_style=None, center=False, visible=True, state="normal",
+                 style=None, cursor="text"):
+        super().__init__(x, y, width, height, center, visible, style, state)
+        self.on_enter = on_enter
+        self.input_enabled = input_enabled
+        self.max_lines = max_lines
+        self.wrap = wrap
+        self.fg = fg
+        self.bg = bg
+        self.error_fg = error_fg
+        self.input_fg = input_fg
+        self.info_fg = info_fg
+        self.select_bg = select_bg
+        self.border_color = _pick(border_color, border_colour)
+        self.border_width = border_width
+        self.padding = padding
+        self.font_name = font_name
+        self.font_size = font_size
+        self.font_style = font_style
+        self.cursor = cursor
+        self.clear()
+
+    # ---- the text: a list of lines, each a list of [text, tag] pieces ----
+    def clear(self):
+        """Empty the console (the typed line is kept)."""
+        self._lines = [[]]
+        self._typed = ""             # what the player is typing now
+        self._typed_pos = 0          # cursor inside the typed text
+        self._entered = ""           # the last line sent with Enter
+        self._trimmed = False
+        self._longest = 0            # longest line so far (for the sideways scroll bar)
+        self.anchor = None
+        self.scroll_y = self.scroll_x = 0
+        self._changed()
+
+    def _plain(self, line):
+        return "".join(piece[0] for piece in self._lines[line])
+
+    def _line_count(self):
+        return len(self._lines)
+
+    def _line_text(self, line):
+        """A line as shown: the last line includes what is being typed."""
+        text = self._plain(line)
+        if line == len(self._lines) - 1 and self._typing_shown():
+            text += self._typed
+        return text
+
+    def _typing_shown(self):
+        return self.input_enabled and self.state != "disabled"
+
+    def _longest_line(self):
+        last = len(self._line_text(len(self._lines) - 1))
+        return max(self._longest, last)
+
+    def write(self, text, tag="output"):
+        """
+        Add text to the end. tag: "output", "error" (red), "input" or "info".
+        Anything being typed stays on the last line, after the new text.
+        """
+        if tag not in self.TAGS:
+            raise ValueError(f"tag must be one of {', '.join(self.TAGS)}, not '{tag}'")
+        following = self.at_bottom()
+        text = str(text).replace("\r\n", "\n")
+        for number, part in enumerate(text.split("\n")):
+            if number > 0:
+                self._lines.append([])
+            if "\r" in part:              # "\r" goes back to the start of the line
+                self._lines[-1] = []
+                part = part.rsplit("\r", 1)[1]
+            if "\t" in part:
+                part = self._expand_tabs(part)
+            if part:
+                pieces = self._lines[-1]
+                if pieces and pieces[-1][1] == tag:
+                    pieces[-1][0] += part
+                else:
+                    pieces.append([part, tag])
+            self._longest = max(self._longest, len(self._plain(len(self._lines) - 1)))
+        self._trim()
+        self._changed()
+        if following:
+            self.see_end()
+            self.scroll_x = 0
+
+    def _expand_tabs(self, part):
+        """Tabs line up every 8 columns, like a terminal."""
+        column = len(self._plain(len(self._lines) - 1))
+        out = ""
+        for char in part:
+            if char == "\t":
+                spaces = 8 - (column + len(out)) % 8
+                out += " " * spaces
+            else:
+                out += char
+        return out
+
+    def writeln(self, text="", tag="output"):
+        """Write text and start a new line."""
+        self.write(str(text) + "\n", tag)
+
+    def _trim(self):
+        """Keep at most max_lines lines (the size limit)."""
+        if self.max_lines and len(self._lines) > self.max_lines:
+            extra = len(self._lines) - self.max_lines + 1
+            del self._lines[:extra]
+            self._lines.insert(0, [["(earlier output removed)", "info"]])
+            self._trimmed = True
+            self.anchor = None
+
+    def get(self):
+        """The line the player typed last (set just before on_enter runs)."""
+        return self._entered
+
+    def get_all(self):
+        """All the text in the console, as one string."""
+        return "\n".join(self._plain(i) for i in range(len(self._lines)))
+
+    def see_end(self):
+        self.scroll_y = self._most_scroll_y()
+
+    # ---- typing ----
+    def _typed_start(self):
+        """(line, column) where the typed text starts."""
+        last = len(self._lines) - 1
+        return last, len(self._plain(last))
+
+    def _mouse_moved_to(self, pos):
+        self.insert_pos = pos
+        start = self._typed_start()
+        if pos[0] == start[0] and pos[1] >= start[1] and self._typing_shown():
+            self._typed_pos = pos[1] - start[1]
+
+    def _typed_selection(self):
+        """
+        The part of the selection that is inside the typed text, as
+        (start, end) positions in self._typed, or None. Only typed text can
+        be deleted: a selection that also covers earlier output just keeps
+        its typed part.
+        """
+        chosen = self._selection()
+        if not chosen or not self._typing_shown():
+            return None
+        line, col = self._typed_start()
+        first = max(chosen[0], (line, col))
+        last = min(chosen[1], (line, col + len(self._typed)))
+        if first >= last:
+            return None
+        return first[1] - col, last[1] - col
+
+    def _delete_selection(self):
+        """Delete the selected typed text. True if there was some."""
+        part = self._typed_selection()
+        if part is None:
+            return False
+        start, end = part
+        self._typed = self._typed[:start] + self._typed[end:]
+        self._typed_pos = start
+        return True
+
+    def _type(self, text):
+        """Insert text where the cursor is in the typed line (replacing a selection)."""
+        text = text.split("\n")[0].replace("\t", "    ")   # one line only
+        self._delete_selection()
+        self._typed = self._typed[:self._typed_pos] + text + self._typed[self._typed_pos:]
+        self._typed_pos += len(text)
+        self._after_typing()
+
+    def _after_typing(self, keep_selection=False):
+        if not keep_selection:
+            self.anchor = None
+        self._changed()
+        line, col = self._typed_start()
+        self.insert_pos = (line, col + self._typed_pos)
+        self.see(self.insert_pos)
+        self.cursor_visible, self.cursor_timer = True, 0
+
+    def _move_in_typed(self, key, shift):
+        """Arrow keys, Home and End in the typed text. Shift selects."""
+        line, col = self._typed_start()
+        if shift and self.anchor is None:
+            self.anchor = (line, col + self._typed_pos)     # the selection starts here
+        part = None if shift else self._typed_selection()
+        if part and key == pg.K_LEFT:
+            self._typed_pos = part[0]          # like a text editor: go to the selection's start
+        elif part and key == pg.K_RIGHT:
+            self._typed_pos = part[1]
+        elif key == pg.K_LEFT:
+            self._typed_pos = max(0, self._typed_pos - 1)
+        elif key == pg.K_RIGHT:
+            self._typed_pos = min(len(self._typed), self._typed_pos + 1)
+        elif key == pg.K_HOME:
+            self._typed_pos = 0
+        else:
+            self._typed_pos = len(self._typed)
+        self._after_typing(keep_selection=shift)
+
+    def _enter(self):
+        line = self._typed
+        self._typed, self._typed_pos = "", 0
+        self.write(line, "input")
+        self.write("\n", "input")
+        self.see_end()
+        self._entered = line
+        if self.on_enter:
+            self.on_enter()
+
+    def _key(self, event):
+        if self._shared_key(event):
+            return True
+        ctrl = event.mod & pg.KMOD_CTRL
+        key = event.key
+        if key in (pg.K_PAGEUP, pg.K_PAGEDOWN):
+            page = self._visible_rows() - 1
+            self.scroll_y += page if key == pg.K_PAGEDOWN else -page
+            self._clamp_scroll()
+            return True
+        if key == pg.K_ESCAPE:
+            self.typing = False
+            return True
+        if not self._typing_shown():
+            return False
+        if key in (pg.K_RETURN, pg.K_KP_ENTER):
+            self._enter()
+        elif ctrl and key == pg.K_v:
+            self._type(clipboard_get())
+        elif ctrl and key == pg.K_x:                 # cut: copy, then delete
+            part = self._typed_selection()
+            if part:
+                clipboard_set(self._typed[part[0]:part[1]])
+                self._delete_selection()
+            self._after_typing()
+        elif key == pg.K_BACKSPACE:
+            if not self._delete_selection() and self._typed_pos > 0:
+                self._typed = self._typed[:self._typed_pos - 1] + self._typed[self._typed_pos:]
+                self._typed_pos -= 1
+            self._after_typing()
+        elif key == pg.K_DELETE:
+            if not self._delete_selection():
+                self._typed = self._typed[:self._typed_pos] + self._typed[self._typed_pos + 1:]
+            self._after_typing()
+        elif key in (pg.K_LEFT, pg.K_RIGHT, pg.K_HOME, pg.K_END):
+            self._move_in_typed(key, event.mod & pg.KMOD_SHIFT)
+        else:
+            return False
+        return True
+
+    # ---- game loop ----
+    def handle_event(self, event, offset=(0, 0)):
+        if not self.active:
+            self.typing = False
+            return False
+        if self._mouse_event(event, offset):
+            return True
+        if not self.typing:
+            return False
+        if event.type == pg.TEXTINPUT and self._typing_shown():
+            self._type(event.text)
+            return True
+        if event.type == pg.KEYDOWN:
+            return self._key(event)
+        return False
+
+    def _colour_of(self, tag):
+        return self.cget({"output": "fg", "error": "error_fg", "input": "input_fg",
+                          "info": "info_fg"}[tag])
+
+    def _draw_row(self, screen, area, row, y, font):
+        """Draw the visible part of one row, a piece at a time in its colour."""
+        line, start, end = row
+        char_w = self._char_size()[0]
+        shift = 0 if self.wrap else self.scroll_x
+        first_col = start + shift // char_w            # only draw what fits
+        last_col = min(end, first_col + area.width // char_w + 2)
+        pieces = list(self._lines[line])
+        if line == len(self._lines) - 1 and self._typing_shown() and self._typed:
+            pieces.append([self._typed, "input"])
+        col = 0
+        for text, tag in pieces:
+            piece_start, piece_end = col, col + len(text)
+            col = piece_end
+            a, b = max(piece_start, first_col), min(piece_end, last_col)
+            if a >= b:
+                continue
+            colour = self._colour_of(tag)
+            if self.state == "disabled":
+                colour = self.cget("disabled_fg")
+            surface = font.render(text[a - piece_start:b - piece_start], True, colour)
+            screen.blit(surface, (area.x + (a - start) * char_w - shift, y))
+
+    def draw(self, screen, offset=(0, 0)):
+        if not self.visible:
+            return
+        self._drawn(screen, offset)
+        if getattr(self, "_rows_width", None) != (self._visible_columns() if self.wrap else None):
+            self._changed()                    # resized or zoomed: re-wrap
+        self._clamp_scroll()
+        self._draw_box(screen, offset)
+        area = self._text_rect(offset)
+        font = self._font()
+        line_h = self._char_size()[1]
+        old_clip = screen.get_clip()
+        screen.set_clip(area.clip(old_clip) if old_clip else area)
+        for index in range(self.scroll_y, min(self._row_count(), self.scroll_y + self._visible_rows() + 1)):
+            y = area.y + (index - self.scroll_y) * line_h
+            row = self._row(index)
+            self._draw_selection(screen, area, index, row, y)
+            self._draw_row(screen, area, row, y, font)
+        if self._typing_shown():
+            line, col = self._typed_start()
+            self._draw_cursor(screen, area, (line, col + self._typed_pos))
+        screen.set_clip(old_clip)
+
+
+# ================================
+# Syntax colours (used by CodeEditor)
+# ================================
+
+def _python_colours(lines):
+    """
+    Work out which parts of some Python code to colour, using Python's own
+    tokenize module (so no extra packages are needed).
+    Returns {line number: [(start column, end column, kind), ...]} where
+    kind is "keyword", "builtin", "string", "comment", "number",
+    "definition" (a new function or class name) or "constant" (True ...).
+
+    Half-typed code (an unclosed string or bracket) never crashes it:
+    tokenize stops at the problem, so it starts again on the next line.
+    """
+    import io
+    import keyword
+    import tokenize
+    import builtins
+    names_of_builtins = set(dir(builtins))
+    string_kinds = {tokenize.STRING}
+    for name in ("FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END"):     # Python 3.12+
+        if hasattr(tokenize, name):
+            string_kinds.add(getattr(tokenize, name))
+    colours = {}
+
+    def add(start, end, kind):
+        """Colour from start to end, which may cover several lines."""
+        (line1, col1), (line2, col2) = start, end
+        for line in range(line1, line2 + 1):
+            first = col1 if line == line1 else 0
+            last = col2 if line == line2 else len(lines[line])
+            if last > first:
+                colours.setdefault(line, []).append((first, last, kind))
+
+    first_line = 0
+    while first_line < len(lines):
+        text = "\n".join(lines[first_line:]) + "\n"
+        previous = ""
+        reached = first_line
+        try:
+            for token in tokenize.generate_tokens(io.StringIO(text).readline):
+                kind_number, word = token.type, token.string
+                start = (token.start[0] - 1 + first_line, token.start[1])
+                end = (token.end[0] - 1 + first_line, token.end[1])
+                reached = max(reached, end[0])
+                kind = None
+                if kind_number == tokenize.COMMENT:
+                    kind = "comment"
+                elif kind_number in string_kinds:
+                    kind = "string"
+                elif kind_number == tokenize.NUMBER:
+                    kind = "number"
+                elif kind_number == tokenize.NAME:
+                    if previous in ("def", "class"):
+                        kind = "definition"
+                    elif word in ("True", "False", "None"):
+                        kind = "constant"
+                    elif keyword.iskeyword(word):
+                        kind = "keyword"
+                    elif word in names_of_builtins:
+                        kind = "builtin"
+                if kind:
+                    add(start, end, kind)
+                if kind_number not in (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT):
+                    previous = word
+            break                                   # got to the end without a problem
+        except (tokenize.TokenError, SyntaxError):
+            # Unclosed string or bracket: start again on the line after the problem
+            first_line = max(reached, first_line) + 1
+    return colours
+
+
+# ================================
+# CodeEditor Class
+# ================================
+
+class CodeEditor(_TextArea):
+    """
+    A multi-line editor for Python code (tkinter's Text, made for code).
+
+    Parameters:
+        x, y, width, height - position and size
+        text           - starting text
+        on_change      - function to run (no arguments) whenever the text changes
+        line_numbers   - True (default) shows line numbers on the left
+        tab_size       - spaces for each indent level (default 4)
+        undo           - True (default): Ctrl+Z / Ctrl+Y work
+        fg, bg, select_bg, border_color, border_width, padding,
+        font_name, font_size, font_style - as for other widgets. The font is
+                         fixed-width (Consolas on Windows) unless you give one.
+        syntax         - "python" (default) colours the code; None for plain text
+        keyword_fg, builtin_fg, string_fg, comment_fg, number_fg,
+        definition_fg, constant_fg - the syntax colours
+        line_number_fg, line_number_bg - the line number strip
+        current_line_bg  - tint on the line with the cursor
+        error_line_bg    - tint on lines marked with mark_line()
+        match_bg         - tint on words found with Find
+        bracket_color    - outline round a bracket and its partner
+        state          - "disabled" makes it read only
+
+    Keys: arrows, Home, End, Page Up / Down, Ctrl + arrows (a word at a time),
+    Shift + any of those (select), Ctrl+A / C / X / V, Ctrl+Z / Ctrl+Y (undo,
+    redo), Tab / Shift+Tab (indent / unindent), Ctrl+/ (comment lines),
+    Ctrl+F (find), Ctrl+H (find and replace), Escape (stop typing).
+    Enter keeps the indent, and adds 4 spaces after a line ending in ":".
+
+    Methods:
+        get()                    all the text
+        set_text(text)           replace all the text (e.g. after opening a
+                                 file); undo starts again from here
+        insert(text)             type text at the cursor
+        get_selection()          the selected text
+        select_all()
+        undo(), redo()           (also edit_undo(), edit_redo() like tkinter)
+        goto_line(12)            move the cursor to line 12 and show it
+        mark_line(12)            tint line 12 (e.g. where an error is)
+        clear_marks()
+        cursor_position()        (line, column), both counted from 1
+        edit_modified()          True if changed since edit_modified(False)
+        find(word), replace_all(word, new) - see the Find bar
+
+    Example:
+        editor = CodeEditor(20, 20, 700, 500, text="print('Hello')\\n")
+        code = editor.get()
+    """
+
+    BRACKETS = {"(": ")", "[": "]", "{": "}"}
+    CLOSERS = {")": "(", "]": "[", "}": "{"}
+    MAX_UNDO = 300
+
+    def __init__(self, x, y=0, width=600, height=400, text="", on_change=None,
+                 line_numbers=True, tab_size=4, undo=True, syntax="python",
+                 fg=None, bg=None, select_bg=None, border_color=None,
+                 border_colour=None, border_width=None, padding=None,
+                 font_name=None, font_size=None, font_style=None,
+                 line_number_fg=None, line_number_bg=None, current_line_bg=None,
+                 error_line_bg=None, match_bg=None, bracket_color=None,
+                 bracket_colour=None, keyword_fg=None, builtin_fg=None,
+                 string_fg=None, comment_fg=None, number_fg=None, definition_fg=None,
+                 constant_fg=None, center=False, visible=True,
+                 state="normal", style=None, cursor="text"):
+        super().__init__(x, y, width, height, center, visible, style, state)
+        self.on_change = None           # set at the end: the starting text isn't a change
+        self.line_numbers = line_numbers
+        self.tab_size = tab_size
+        self.undo_enabled = undo
+        self.fg = fg
+        self.bg = bg
+        self.select_bg = select_bg
+        self.border_color = _pick(border_color, border_colour)
+        self.border_width = border_width
+        self.padding = padding
+        self.font_name = font_name
+        self.font_size = font_size
+        self.font_style = font_style
+        self.line_number_fg = line_number_fg
+        self.line_number_bg = line_number_bg
+        self.current_line_bg = current_line_bg
+        self.error_line_bg = error_line_bg
+        self.match_bg = match_bg
+        self.bracket_color = _pick(bracket_color, bracket_colour)
+        self.syntax = syntax
+        self.keyword_fg = keyword_fg
+        self.builtin_fg = builtin_fg
+        self.string_fg = string_fg
+        self.comment_fg = comment_fg
+        self.number_fg = number_fg
+        self.definition_fg = definition_fg
+        self.constant_fg = constant_fg
+        self._colours = {}               # syntax colours: {line: [(start, end, kind)]}
+        self._colours_version = None
+        self._last_change_time = 0
+        self.cursor = cursor
+        self.marks = set()              # lines (from 0) tinted by mark_line()
+        self._want_col = None           # column Up / Down try to keep
+        self._find = _FindBar(self)
+        self.set_text(text)
+        self.on_change = on_change
+
+    # ================= the text =================
+    def _line_count(self):
+        return len(self._lines)
+
+    def _line_text(self, line):
+        return self._lines[line]
+
+    def get(self, *ignored):
+        """All the text, exactly as typed (no extra newline at the end)."""
+        return "\n".join(self._lines)
+
+    get_text = get
+
+    def set_text(self, text):
+        """Replace all the text. The cursor goes to the start; undo starts again."""
+        text = str(text).replace("\r\n", "\n").replace("\r", "\n").replace("\t", " " * self.tab_size)
+        self._lines = text.split("\n")
+        self.insert_pos, self.anchor = (0, 0), None
+        self.scroll_y = self.scroll_x = 0
+        self._undo_stack, self._redo_stack = [], []
+        self._last_edit = None
+        self._modified = False
+        self.marks = set()
+        self._text_changed(notify=False)
+        if hasattr(self, "_colours_version"):
+            self._update_colours(now=True)       # a new file is coloured straight away
+
+    def _text_changed(self, notify=True):
+        """Call after every change to the text."""
+        self._changed()
+        self._version = getattr(self, "_version", 0) + 1
+        self._last_change_time = pg.time.get_ticks()
+        self._find.text_changed()
+        if notify:
+            self._modified = True
+            if self.on_change:
+                self.on_change()
+
+    def edit_modified(self, flag=None):
+        """
+        Like tkinter: edit_modified() is True if the text changed since the
+        last edit_modified(False) (e.g. call that after saving the file).
+        """
+        if flag is None:
+            return self._modified
+        self._modified = bool(flag)
+
+    def cursor_position(self):
+        """(line, column) of the cursor, both counted from 1 like the line numbers."""
+        return self.insert_pos[0] + 1, self.insert_pos[1] + 1
+
+    def goto_line(self, line):
+        """Put the cursor at the start of a line (counted from 1) and show it."""
+        line = max(0, min(len(self._lines) - 1, int(line) - 1))
+        self.insert_pos, self.anchor = (line, 0), None
+        self.see(self.insert_pos)
+
+    def mark_line(self, line, kind="error"):
+        """Tint a line (counted from 1), e.g. where an error is."""
+        self.marks.add(int(line) - 1)
+
+    def clear_marks(self):
+        self.marks = set()
+
+    # ================= changing the text (all changes come through here) =================
+    def _replace_range(self, start, end, text):
+        """Replace the text between two (line, column) positions. Returns where it ends."""
+        (line1, col1), (line2, col2) = start, end
+        before = self._lines[line1][:col1]
+        after = self._lines[line2][col2:]
+        new_lines = (before + text + after).split("\n")
+        self._lines[line1:line2 + 1] = new_lines
+        last = line1 + len(new_lines) - 1
+        return last, len(new_lines[-1]) - len(after)
+
+    def _edit(self, kind, start, end, text, select_after=False):
+        """
+        Make one change, remembering it for undo. kind groups changes for
+        undo: typing a word is one "type" step, not one step per letter.
+        """
+        if self.state == "disabled":
+            return
+        self._save_undo(kind)
+        new_end = self._replace_range(start, end, text)
+        if select_after:
+            self.anchor, self.insert_pos = start, new_end
+        else:
+            self.anchor, self.insert_pos = None, new_end
+        self._last_edit = (kind, self.insert_pos)
+        self._want_col = None
+        self._text_changed()
+        self.see(self.insert_pos)
+
+    def _save_undo(self, kind):
+        if not self.undo_enabled:
+            return
+        # Keep adding to the last step while typing letters in one place
+        same_step = kind in ("type", "delete") and self._last_edit == (kind, self.insert_pos)
+        if not same_step:
+            self._undo_stack.append((list(self._lines), self.insert_pos, self.anchor))
+            del self._undo_stack[:-self.MAX_UNDO]
+        self._redo_stack.clear()
+
+    def undo(self):
+        """Go back one step (Ctrl+Z)."""
+        if self._undo_stack:
+            self._redo_stack.append((list(self._lines), self.insert_pos, self.anchor))
+            self._lines, self.insert_pos, self.anchor = self._undo_stack.pop()
+            self._after_undo()
+
+    def redo(self):
+        """Do again what undo() took back (Ctrl+Y)."""
+        if self._redo_stack:
+            self._undo_stack.append((list(self._lines), self.insert_pos, self.anchor))
+            self._lines, self.insert_pos, self.anchor = self._redo_stack.pop()
+            self._after_undo()
+
+    edit_undo = undo
+    edit_redo = redo
+
+    def _after_undo(self):
+        self._last_edit = None
+        self._text_changed()
+        self.see(self.insert_pos)
+
+    def insert(self, text):
+        """Type text at the cursor, replacing any selection."""
+        text = str(text).replace("\r\n", "\n").replace("\r", "\n").replace("\t", " " * self.tab_size)
+        start, end = self._selection() or (self.insert_pos, self.insert_pos)
+        kind = "type" if len(text) == 1 and (text.isalnum() or text == "_") and start == end else "other"
+        self._edit(kind, start, end, text)
+
+    def delete_selection(self):
+        """Delete the selected text. Returns True if something was selected."""
+        chosen = self._selection()
+        if not chosen:
+            return False
+        self._edit("other", chosen[0], chosen[1], "")
+        return True
+
+    def cut(self):
+        """Copy the selection, then delete it (Ctrl+X)."""
+        self.copy()
+        self.delete_selection()
+
+    def paste(self):
+        """Type in what is on the clipboard (Ctrl+V)."""
+        text = clipboard_get()
+        if text:
+            self.insert(text)
+
+    # ================= keys =================
+    def _selected_lines(self):
+        """First and last line touched by the selection (or the cursor's line)."""
+        chosen = self._selection()
+        if not chosen:
+            return self.insert_pos[0], self.insert_pos[0]
+        (line1, _), (line2, col2) = chosen
+        if col2 == 0 and line2 > line1:
+            line2 -= 1                  # a selection ending at a line's start leaves that line out
+        return line1, line2
+
+    def _indent_of(self, line):
+        text = self._lines[line]
+        return len(text) - len(text.lstrip(" "))
+
+    def _change_lines(self, line1, line2, change):
+        """Replace lines line1..line2 by change(text) for each, as one undo step."""
+        old = self._lines[line1:line2 + 1]
+        new = [change(text) for text in old]
+        if new == old:
+            return
+        anchor, cursor = self.anchor, self.insert_pos
+        self._edit("other", (line1, 0), (line2, len(self._lines[line2])), "\n".join(new))
+        # keep the same lines selected, shifted with the change
+        shift = lambda pos: (pos[0], max(0, pos[1] + len(new[pos[0] - line1]) - len(old[pos[0] - line1])))
+        if anchor is not None:
+            self.anchor = shift(anchor) if line1 <= anchor[0] <= line2 else anchor
+        self.insert_pos = shift(cursor) if line1 <= cursor[0] <= line2 else cursor
+
+    def indent(self):
+        """Add one indent to the selected lines (Tab with a selection)."""
+        line1, line2 = self._selected_lines()
+        spaces = " " * self.tab_size
+        self._change_lines(line1, line2, lambda text: spaces + text if text.strip() else text)
+
+    def unindent(self):
+        """Take one indent off the selected lines (Shift+Tab)."""
+        line1, line2 = self._selected_lines()
+        size = self.tab_size
+        self._change_lines(line1, line2,
+                           lambda text: text[min(size, len(text) - len(text.lstrip(" "))):])
+
+    def toggle_comment(self):
+        """Put # in front of the selected lines, or take it off (Ctrl+/)."""
+        line1, line2 = self._selected_lines()
+        lines = [self._lines[i] for i in range(line1, line2 + 1)]
+        used = [text for text in lines if text.strip()]
+        if not used:
+            return
+        if all(text.lstrip().startswith("#") for text in used):
+            def change(text):
+                stripped = text.lstrip()
+                if not stripped.startswith("#"):
+                    return text
+                lead = text[:len(text) - len(stripped)]
+                rest = stripped[2:] if stripped.startswith("# ") else stripped[1:]
+                return lead + rest
+        else:
+            column = min(len(text) - len(text.lstrip(" ")) for text in used)
+            def change(text):
+                return text[:column] + "# " + text[column:] if text.strip() else text
+        self._change_lines(line1, line2, change)
+
+    def _newline(self):
+        """Enter: keep the indent, and indent more after a line ending in ':'."""
+        line, col = self._selection()[0] if self._selection() else self.insert_pos
+        before = self._lines[line][:col]
+        indent = len(before) - len(before.lstrip(" "))
+        indent = min(indent, len(before))
+        code = before.split("#")[0].rstrip()
+        if code.endswith(":"):
+            indent += self.tab_size
+        self.insert("\n" + " " * indent)
+
+    def _backspace(self):
+        if self.delete_selection():
+            return
+        line, col = self.insert_pos
+        if col == 0:
+            if line > 0:
+                end = len(self._lines[line - 1])
+                self._edit("other", (line - 1, end), (line, 0), "")
+            return
+        before = self._lines[line][:col]
+        if before.strip() == "":                       # in the indent: back to the last tab stop
+            back = (col - 1) % self.tab_size + 1
+            self._edit("other", (line, col - back), (line, col), "")
+        else:
+            self._edit("delete", (line, col - 1), (line, col), "")
+
+    def _delete(self):
+        if self.delete_selection():
+            return
+        line, col = self.insert_pos
+        if col < len(self._lines[line]):
+            self._edit("delete", (line, col), (line, col + 1), "")
+        elif line + 1 < len(self._lines):
+            self._edit("other", (line, col), (line + 1, 0), "")
+
+    def _word_jump(self, pos, step):
+        """Where Ctrl+Left / Ctrl+Right go from pos."""
+        line, col = pos
+        text = self._lines[line]
+        if step < 0:
+            if col == 0:
+                return (line - 1, len(self._lines[line - 1])) if line > 0 else pos
+            col -= 1
+            while col > 0 and text[col].isspace():
+                col -= 1
+            is_word = text[col].isalnum() or text[col] == "_"
+            while col > 0 and (text[col - 1].isalnum() or text[col - 1] == "_") == is_word \
+                    and not text[col - 1].isspace():
+                col -= 1
+            return line, col
+        if col >= len(text):
+            return (line + 1, 0) if line + 1 < len(self._lines) else pos
+        is_word = text[col].isalnum() or text[col] == "_"
+        while col < len(text) and not text[col].isspace() and \
+                (text[col].isalnum() or text[col] == "_") == is_word:
+            col += 1
+        while col < len(text) and text[col].isspace():
+            col += 1
+        return line, col
+
+    def _moved(self, key, ctrl, shift):
+        """Where a movement key takes the cursor (or None if it isn't one)."""
+        line, col = self.insert_pos
+        last = len(self._lines) - 1
+        chosen = self._selection()
+        if key == pg.K_LEFT:
+            if chosen and not shift and not ctrl:
+                return chosen[0]
+            if ctrl:
+                return self._word_jump(self.insert_pos, -1)
+            return (line, col - 1) if col > 0 else ((line - 1, len(self._lines[line - 1])) if line else (0, 0))
+        if key == pg.K_RIGHT:
+            if chosen and not shift and not ctrl:
+                return chosen[1]
+            if ctrl:
+                return self._word_jump(self.insert_pos, 1)
+            if col < len(self._lines[line]):
+                return line, col + 1
+            return (line + 1, 0) if line < last else (line, col)
+        if key in (pg.K_UP, pg.K_DOWN, pg.K_PAGEUP, pg.K_PAGEDOWN):
+            if self._want_col is None:
+                self._want_col = col
+            step = {pg.K_UP: -1, pg.K_DOWN: 1,
+                    pg.K_PAGEUP: -(self._visible_rows() - 1),
+                    pg.K_PAGEDOWN: self._visible_rows() - 1}[key]
+            new_line = max(0, min(last, line + step))
+            return new_line, min(self._want_col, len(self._lines[new_line]))
+        if key == pg.K_HOME:
+            if ctrl:
+                return 0, 0
+            indent = self._indent_of(line)
+            return (line, 0) if col == indent else (line, indent)   # press again for column 0
+        if key == pg.K_END:
+            if ctrl:
+                return last, len(self._lines[last])
+            return line, len(self._lines[line])
+        return None
+
+    def _key(self, event):
+        key = event.key
+        ctrl = event.mod & pg.KMOD_CTRL
+        shift = event.mod & pg.KMOD_SHIFT
+        if self._shared_key(event):
+            return True
+        if key == pg.K_ESCAPE:
+            self.typing = False
+            return True
+        new_pos = self._moved(key, ctrl, shift)
+        if new_pos is not None:
+            if shift:
+                if self.anchor is None:
+                    self.anchor = self.insert_pos
+            else:
+                self.anchor = None
+            if key not in (pg.K_UP, pg.K_DOWN, pg.K_PAGEUP, pg.K_PAGEDOWN):
+                self._want_col = None
+            self.insert_pos = new_pos
+            self._last_edit = None
+            self.see(new_pos)
+            return True
+        if ctrl and key == pg.K_f:
+            self._find.open(replace=False)
+            return True
+        if ctrl and key == pg.K_h:
+            self._find.open(replace=True)
+            return True
+        if key == pg.K_F3:
+            self._find.next(backwards=bool(shift))
+            return True
+        if ctrl and key == pg.K_z and shift:
+            self.redo()
+            return True
+        if ctrl and key == pg.K_z:
+            self.undo()
+            return True
+        if ctrl and key == pg.K_y:
+            self.redo()
+            return True
+        if self.state == "disabled":
+            return False
+        if ctrl and key == pg.K_x:
+            self.cut()
+        elif ctrl and key == pg.K_v:
+            self.paste()
+        elif ctrl and key in (pg.K_SLASH, pg.K_KP_DIVIDE):
+            self.toggle_comment()
+        elif key in (pg.K_RETURN, pg.K_KP_ENTER):
+            self._newline()
+        elif key == pg.K_TAB and shift:
+            self.unindent()
+        elif key == pg.K_TAB:
+            chosen = self._selection()
+            if chosen and chosen[0][0] != chosen[1][0]:
+                self.indent()                      # several lines: indent them all
+            else:
+                col = (chosen[0] if chosen else self.insert_pos)[1]
+                self.insert(" " * (self.tab_size - col % self.tab_size))
+        elif key == pg.K_BACKSPACE:
+            self._backspace()
+        elif key == pg.K_DELETE:
+            self._delete()
+        else:
+            return False
+        return True
+
+    # ================= matching brackets =================
+    def _bracket_info(self):
+        """
+        Every bracket that is real code (not in a string or comment), matched
+        up. Returns (partners, unmatched): partners maps a bracket's position
+        to its partner's; unmatched is a set of positions. Worked out once
+        each time the text changes.
+        """
+        if getattr(self, "_brackets_version", None) == self._version:
+            return self._brackets
+        partners, unmatched, stack = {}, set(), []
+        quote = None                    # the quote that opened the string we are in
+        for line, text in enumerate(self._lines):
+            col = 0
+            while col < len(text):
+                char = text[col]
+                if quote:
+                    if char == "\\":
+                        col += 2
+                        continue
+                    if text.startswith(quote, col):
+                        col += len(quote)
+                        quote = None
+                        continue
+                elif char == "#":
+                    break                               # the rest of the line is a comment
+                elif char in "'\"":
+                    quote = char * 3 if text.startswith(char * 3, col) else char
+                    col += len(quote)
+                    continue
+                elif char in self.BRACKETS:
+                    stack.append(((line, col), char))
+                elif char in self.CLOSERS:
+                    if stack and stack[-1][1] == self.CLOSERS[char]:
+                        opener = stack.pop()[0]
+                        partners[opener], partners[(line, col)] = (line, col), opener
+                    else:
+                        unmatched.add((line, col))
+                col += 1
+            if quote and len(quote) == 1:
+                quote = None            # a one-quote string can't carry on to the next line
+        unmatched.update(position for position, _ in stack)
+        self._brackets, self._brackets_version = (partners, unmatched), self._version
+        return self._brackets
+
+    def _brackets_at_cursor(self):
+        """The bracket next to the cursor and its partner (positions), or []."""
+        partners, unmatched = self._bracket_info()
+        line, col = self.insert_pos
+        for spot in ((line, col), (line, col - 1)):
+            if spot in partners:
+                return [spot, partners[spot]]
+        return []
+
+    # ================= find and replace =================
+    def find(self, word, match_case=False, backwards=False):
+        """Select the next place word appears (wrapping round). True if found."""
+        self._find.set_word(word, match_case)
+        return self._find.next(backwards)
+
+    def replace_all(self, word, new_text, match_case=False):
+        """Replace every word with new_text, as one undo step. Returns how many."""
+        self._find.set_word(word, match_case)
+        return self._find.replace_all(new_text)
+
+    # ================= game loop =================
+    def _gutter_width(self):
+        if not self.line_numbers:
+            return 0
+        digits = max(3, len(str(len(self._lines))))
+        return (digits + 2) * self._char_size()[0]
+
+    def _text_rect(self, offset=(0, 0)):
+        area = super()._text_rect(offset)
+        bar = self._find.height()
+        area.y += bar
+        area.height -= bar
+        return area
+
+    def handle_event(self, event, offset=(0, 0)):
+        if not self.active:
+            self.typing = False
+            return False
+        if self._find.handle_event(event, offset):
+            return True
+        if self._mouse_event(event, offset):
+            self._want_col = None
+            self._last_edit = None
+            return True
+        if not self.typing:
+            return False
+        if event.type == pg.TEXTINPUT and self.state != "disabled":
+            self.insert(event.text)
+            return True
+        if event.type == pg.KEYDOWN:
+            return self._key(event)
+        return False
+
+    def update(self, tick):
+        super().update(tick)
+        self._find.update(tick)
+
+    def draw(self, screen, offset=(0, 0)):
+        if not self.visible:
+            return
+        self._drawn(screen, offset)
+        self._clamp_scroll()
+        self._update_colours()
+        self._draw_box(screen, offset)
+        area = self._text_rect(offset)
+        font = self._font()
+        char_w, line_h = self._char_size()
+        old_clip = screen.get_clip()
+
+        # Line number strip
+        if self.line_numbers:
+            r = self.get_rect(offset)
+            border = self.cget("border_width") or 1
+            strip = pg.Rect(r.x + border, area.y, self._gutter_width() - char_w // 2,
+                            area.height)
+            pg.draw.rect(screen, self.cget("line_number_bg"), strip)
+
+        first = self.scroll_y
+        last = min(len(self._lines), first + self._visible_rows() + 1)
+        matches = self._find.matches_between(first, last)
+        brackets = self._brackets_at_cursor() if self.typing else []
+        unmatched = self._bracket_info()[1]
+        full_width = pg.Rect(area.x, 0, area.width, line_h)
+        with_numbers = area.union(area.move(-self._gutter_width(), 0)).clip(old_clip)
+        for line in range(first, last):
+            screen.set_clip(with_numbers)
+            y = area.y + (line - first) * line_h
+            if y >= area.bottom:
+                break
+            # line number
+            if self.line_numbers:
+                colour = self.cget("fg") if line == self.insert_pos[0] else self.cget("line_number_fg")
+                number = font.render(str(line + 1), True, colour)
+                screen.blit(number, (area.x - char_w - number.get_width(), y))
+            screen.set_clip(area.clip(old_clip))
+            # background tints: marked line, then the cursor's line
+            if line in self.marks:
+                pg.draw.rect(screen, self.cget("error_line_bg"), full_width.move(0, y))
+            elif line == self.insert_pos[0] and self.typing and not self._selection():
+                pg.draw.rect(screen, self.cget("current_line_bg"), full_width.move(0, y))
+            for m_line, m_start, m_end in matches:
+                if m_line == line:
+                    x = area.x + m_start * char_w - self.scroll_x
+                    pg.draw.rect(screen, self.cget("match_bg"),
+                                 (x, y, (m_end - m_start) * char_w, line_h))
+            self._draw_selection(screen, area, line, (line, 0, len(self._lines[line])), y)
+            if line != self.insert_pos[0]:
+                # a bracket with no partner (not on the line being typed, which is often unfinished)
+                for spot in unmatched:
+                    if spot[0] == line:
+                        x = area.x + spot[1] * char_w - self.scroll_x
+                        pg.draw.rect(screen, self.cget("error_line_bg"), (x, y, char_w, line_h))
+            self._draw_code_line(screen, area, line, y, font)
+            for spot in brackets:
+                if spot[0] == line:
+                    x = area.x + spot[1] * char_w - self.scroll_x
+                    pg.draw.rect(screen, self.cget("bracket_color"), (x, y, char_w, line_h), 2)
+            screen.set_clip(old_clip)
+        screen.set_clip(area.clip(old_clip))
+        self._draw_cursor(screen, area, self.insert_pos)
+        screen.set_clip(old_clip)
+        self._find.draw(screen, offset)
+
+    COLOUR_OPTIONS = {"keyword": "keyword_fg", "builtin": "builtin_fg",
+                      "string": "string_fg", "comment": "comment_fg",
+                      "number": "number_fg", "definition": "definition_fg",
+                      "constant": "constant_fg"}
+
+    def _update_colours(self, now=False):
+        """
+        Work out the syntax colours again after the text changes. While the
+        player is typing it waits until they pause (150 ms), so typing stays
+        quick even in a long file.
+        """
+        if self.syntax != "python":
+            self._colours = {}
+            return
+        if self._colours_version == self._version:
+            return
+        if not now and pg.time.get_ticks() - self._last_change_time < 150 \
+                and self._colours_version is not None:
+            return
+        self._colours = _python_colours(self._lines)
+        self._colours_version = self._version
+
+    def _draw_code_line(self, screen, area, line, y, font):
+        """Draw the part of one line that fits in the box, piece by piece in colour."""
+        char_w = self._char_size()[0]
+        text = self._lines[line]
+        first = self.scroll_x // char_w
+        last = min(len(text), first + area.width // char_w + 2)
+        if last <= first:
+            return
+        plain = self.cget("fg")
+        if self.state == "disabled":
+            pieces = [(first, last, self.cget("disabled_fg"))]
+        else:
+            pieces, col = [], first
+            for start, end, kind in sorted(self._colours.get(line, [])):
+                start, end = max(start, col), min(end, last)
+                if end <= start:
+                    continue
+                if start > col:
+                    pieces.append((col, start, plain))
+                pieces.append((start, end, self.cget(self.COLOUR_OPTIONS[kind])))
+                col = end
+            if col < last:
+                pieces.append((col, last, plain))
+        for start, end, colour in pieces:
+            part = text[start:end]
+            if part.strip():
+                screen.blit(font.render(part, True, colour),
+                            (area.x + start * char_w - self.scroll_x, y))
+
+
+class _FindBar:
+    """
+    The Find / Replace bar along the top of a CodeEditor (Ctrl+F, Ctrl+H).
+    Enter or F3 finds the next one, Shift+Enter or Shift+F3 the one before,
+    Tab moves between the boxes, Escape closes it.
+    """
+
+    def __init__(self, editor):
+        self.editor = editor
+        self.is_open = False
+        self.show_replace = False
+        self.word = ""
+        self.new_text = ""
+        self.match_case = False
+        self.field = "find"             # the box being typed in: "find" or "replace"
+        self._matches = None
+        self._buttons = []
+
+    def height(self):
+        if not self.is_open:
+            return 0
+        rows = 2 if self.show_replace else 1
+        return rows * (self.editor._char_size()[1] + 10) + 4
+
+    def open(self, replace=False):
+        self.is_open = True
+        self.show_replace = replace
+        self.field = "find"
+        chosen = self.editor.get_selection()
+        if chosen and "\n" not in chosen:
+            self.word = chosen          # find what is selected
+            self._matches = None
+        self.editor._clamp_scroll()
+
+    def close(self):
+        self.is_open = False
+        self._matches = None
+
+    def set_word(self, word, match_case=False):
+        if word != self.word or match_case != self.match_case:
+            self.word, self.match_case = word, match_case
+            self._matches = None
+
+    def text_changed(self):
+        self._matches = None
+
+    # ---- finding ----
+    def matches(self):
+        """Every place the word appears: a list of (line, start, end)."""
+        if self._matches is None:
+            found = []
+            if self.word:
+                word = self.word if self.match_case else self.word.lower()
+                for line, text in enumerate(self.editor._lines):
+                    if not self.match_case:
+                        text = text.lower()
+                    start = text.find(word)
+                    while start != -1:
+                        found.append((line, start, start + len(word)))
+                        start = text.find(word, start + max(1, len(word)))
+            self._matches = found
+        return self._matches
+
+    def matches_between(self, first_line, last_line):
+        if not (self.is_open and self.word):
+            return []
+        return [m for m in self.matches() if first_line <= m[0] < last_line]
+
+    def next(self, backwards=False):
+        """Select the next match after the cursor (or before it). True if found."""
+        found = self.matches()
+        if not found:
+            return False
+        editor = self.editor
+        chosen = editor._selection()
+        here = (chosen[0] if chosen else editor.insert_pos) if backwards else \
+               (chosen[1] if chosen else editor.insert_pos)
+        if backwards:
+            earlier = [m for m in found if (m[0], m[2]) <= here and (m[0], m[1]) < here]
+            match = earlier[-1] if earlier else found[-1]           # wrap round to the end
+        else:
+            later = [m for m in found if (m[0], m[1]) >= here]
+            match = later[0] if later else found[0]                 # wrap round to the start
+        editor.anchor, editor.insert_pos = (match[0], match[1]), (match[0], match[2])
+        editor._last_edit = None
+        editor.see(editor.insert_pos)
+        return True
+
+    def _selection_is_match(self):
+        chosen = self.editor._selection()
+        if not chosen or chosen[0][0] != chosen[1][0]:
+            return False
+        return (chosen[0][0], chosen[0][1], chosen[1][1]) in self.matches()
+
+    def replace(self):
+        """Replace the selected match, then find the next one."""
+        if self._selection_is_match():
+            self.editor.insert(self.new_text)
+        self.next()
+
+    def replace_all(self, new_text=None):
+        if new_text is not None:
+            self.new_text = new_text
+        found = self.matches()
+        if not found:
+            return 0
+        editor = self.editor
+        lines = list(editor._lines)
+        for line, start, end in reversed(found):              # from the end, so positions stay right
+            lines[line] = lines[line][:start] + self.new_text + lines[line][end:]
+        editor._edit("other", (0, 0), (len(editor._lines) - 1, len(editor._lines[-1])),
+                     "\n".join(lines))
+        editor.insert_pos, editor.anchor = (0, 0), None
+        return len(found)
+
+    def count_text(self):
+        found = self.matches()
+        if not self.word:
+            return ""
+        if not found:
+            return "No results"
+        chosen = self.editor._selection()
+        for number, match in enumerate(found, 1):
+            if chosen and (match[0], match[1]) == chosen[0] and (match[0], match[2]) == chosen[1]:
+                return f"{number} of {len(found)}"
+        return f"{len(found)} found"
+
+    # ---- keys and mouse ----
+    def handle_event(self, event, offset):
+        if not self.is_open:
+            return False
+        editor = self.editor
+        bar = self._rect(offset)
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1 and bar.collidepoint(event.pos):
+            editor.typing = True
+            for rect, action in self._buttons:
+                if rect.collidepoint(event.pos):
+                    action()
+                    return True
+            return True
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            self.field = None           # clicked in the code: type there again
+            return False
+        if self.field is None or not editor.typing:
+            if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE and editor.typing:
+                self.close()
+                return True
+            return False
+        if event.type == pg.TEXTINPUT:
+            self._type(event.text)
+            return True
+        if event.type != pg.KEYDOWN:
+            return False
+        key, shift = event.key, event.mod & pg.KMOD_SHIFT
+        ctrl = event.mod & pg.KMOD_CTRL
+        if key == pg.K_ESCAPE:
+            self.close()
+        elif key in (pg.K_RETURN, pg.K_KP_ENTER):
+            if self.field == "replace":
+                self.replace()
+            else:
+                self.next(backwards=bool(shift))
+        elif key == pg.K_F3:
+            self.next(backwards=bool(shift))
+        elif key == pg.K_TAB:
+            if self.show_replace:
+                self.field = "replace" if self.field == "find" else "find"
+        elif key == pg.K_BACKSPACE:
+            self._set_field(self._field_text()[:-1])
+        elif ctrl and key == pg.K_v:
+            self._type(clipboard_get().split("\n")[0])
+        elif ctrl and key == pg.K_h:
+            self.show_replace = True
+            self.field = "replace"
+        elif ctrl and key == pg.K_f:
+            self.field = "find"
+        # any other key is used up here, so it doesn't change the code
+        editor.cursor_visible, editor.cursor_timer = True, 0
+        return True
+
+    def _field_text(self):
+        return self.word if self.field == "find" else self.new_text
+
+    def _set_field(self, text):
+        if self.field == "find":
+            self.set_word(text, self.match_case)
+        else:
+            self.new_text = text
+
+    def _type(self, text):
+        self._set_field(self._field_text() + text)
+        if self.field == "find":
+            # Jump to the first match from where the search started, as you type
+            editor = self.editor
+            chosen = editor._selection()
+            if chosen:
+                editor.insert_pos, editor.anchor = chosen[0], None
+            self.next()
+
+    def _toggle_case(self):
+        self.set_word(self.word, not self.match_case)
+
+    def update(self, tick):
+        pass
+
+    # ---- drawing ----
+    def _rect(self, offset):
+        editor = self.editor
+        r = editor.get_rect(offset)
+        border = editor.cget("border_width") or 1
+        return pg.Rect(r.x + border, r.y + border, r.width - 2 * border, self.height())
+
+    def draw(self, screen, offset):
+        if not self.is_open:
+            return
+        editor = self.editor
+        font = editor._font()
+        char_w, line_h = editor._char_size()
+        bar = self._rect(offset)
+        pg.draw.rect(screen, editor.cget("line_number_bg"), bar)
+        pg.draw.line(screen, editor.cget("border_color"), bar.bottomleft, bar.bottomright)
+        fg = editor.cget("fg")
+        self._buttons = []
+        row_h = line_h + 10
+        box_w = max(10 * char_w, min(28 * char_w, bar.width // 3))
+
+        def button(x, y, label, action, on=False):
+            w = font.size(label)[0] + char_w
+            rect = pg.Rect(x, y, w, line_h + 4)
+            if on:
+                pg.draw.rect(screen, editor.cget("select_bg"), rect, border_radius=4)
+            pg.draw.rect(screen, editor.cget("line_number_fg"), rect, 1, border_radius=4)
+            screen.blit(font.render(label, True, fg), (x + char_w // 2, y + 2))
+            self._buttons.append((rect, action))
+            return x + w + char_w // 2
+
+        def field(x, y, name, label, text):
+            screen.blit(font.render(label, True, editor.cget("line_number_fg")), (x, y + 2))
+            box = pg.Rect(x + font.size(label)[0] + char_w // 2, y, box_w, line_h + 4)
+            pg.draw.rect(screen, editor.cget("bg"), box)
+            colour = editor.cget("accent") if self.field == name and editor.typing else editor.cget("line_number_fg")
+            pg.draw.rect(screen, colour, box, 2 if self.field == name else 1)
+            shown = text[-(box_w // char_w - 1):] if text else ""
+            screen.blit(font.render(shown, True, fg), (box.x + 4, y + 2))
+            if self.field == name and editor.typing and editor.cursor_visible:
+                cx = box.x + 4 + len(shown) * char_w
+                pg.draw.line(screen, fg, (cx, y + 3), (cx, y + line_h), 2)
+            self._buttons.append((box, lambda: setattr(self, "field", name)))
+            return box.right + char_w
+
+        y = bar.y + 5
+        x = field(bar.x + 6, y, "find", "Find".ljust(8), self.word)
+        x = button(x, y, "<", lambda: self.next(backwards=True))
+        x = button(x, y, ">", self.next)
+        x = button(x, y, "Aa", self._toggle_case, on=self.match_case)
+        screen.blit(font.render(self.count_text(), True, editor.cget("line_number_fg")), (x, y + 2))
+        button(bar.right - 3 * char_w, y, "x", self.close)
+        if self.show_replace:
+            y += row_h
+            x = field(bar.x + 6, y, "replace", "Replace".ljust(8), self.new_text)
+            x = button(x, y, "Replace", self.replace)
+            button(x, y, "All", self.replace_all)
 
 
 # ================================
@@ -6510,6 +8557,12 @@ class FocusGroup:
         # A Table cell being edited gets every key (Tab moves to the next cell)
         if getattr(widget, "editing", None) and event.type == pg.KEYDOWN:
             return widget._edit_key(event)
+        # A Console or CodeEditor being typed in gets every key it uses
+        # (a CodeEditor keeps Tab for indenting; Escape stops typing first)
+        if isinstance(widget, _TextArea) and widget.typing and event.type == pg.KEYDOWN:
+            if event.key != pg.K_TAB or isinstance(widget, CodeEditor):
+                widget.handle_event(event, widget._last_offset)
+                return True
         # Tab mode: Tab / Shift+Tab always move on, even out of a TextBox
         if self.tab_mode and event.type == pg.KEYDOWN and event.key == pg.K_TAB:
             self._do(self._action_for_key(event))
