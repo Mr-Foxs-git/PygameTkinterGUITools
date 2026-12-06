@@ -216,6 +216,24 @@ check("MessageBox and Root accept cursor=",
       g.MessageBox("Hi", "There", cursor="hand").cursor == "hand"
       and g.Root(screen, cursor="hand").cursor == "hand")
 
+# The "Cursor.update is never called" warning only shows when a widget
+# really has a cursor (an open Popup with no cursor used to set it off)
+WARNING = ("A widget has a cursor, but Cursor.update(tick) is never called. "
+           "Add Cursor.update(tick) to update(tick) to make widget cursors work.")
+Cursor.update(16)
+g.Layout._printed.discard(WARNING)
+plain_popup = g.Popup(50, 50, 200, 100)
+plain_popup.show()
+for i in range(2100):
+    plain_popup.draw(screen)          # no Cursor.update(tick) on purpose
+check("an open Popup with no cursor doesn't warn", WARNING not in g.Layout._printed)
+check("the list is still emptied", len(Cursor._widgets) < 2000)
+hand_button = g.Button(10, 10, 100, 40, "Go", cursor="hand")
+for i in range(2100):
+    hand_button.draw(screen)          # no Cursor.update(tick) on purpose
+check("a widget with cursor= and no Cursor.update still warns", WARNING in g.Layout._printed)
+Cursor.update(16)
+
 pg.mouse.get_pos = real_get_pos
 Cursor.reset()
 print()

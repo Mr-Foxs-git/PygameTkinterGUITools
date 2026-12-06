@@ -1508,6 +1508,11 @@ Everything here is **added** - code written for v1.0 still works the same.
 - New examples `console_example.py` and `code_editor_example.py`, new tests
   `test_console.py` and `test_code_editor.py`. The version
   check in `test_askcolor.py` now expects "1.3". Nothing else changed.
+- Fix: the warning "A widget has a cursor, but Cursor.update(tick) is never
+  called" no longer shows in games that never use a cursor (it came up when a
+  `Popup`, `MessageBox`, `ColorChooser` or a `Table` with `resizable_columns`
+  stayed on screen for a while). It still shows if a widget has `cursor=` and
+  `Cursor.update(tick)` is missing. New checks in `test_cursor.py`.
 
 ## Example art
 

@@ -11602,10 +11602,15 @@ class Cursor:
         """Called by widgets with a cursor when they are drawn (see Widget._drawn)."""
         cls._widgets.append((widget, offset, clip))
         if len(cls._widgets) > 2000:
-            # The list is only emptied by update(), so it must never be called
+            # The list is only emptied by update(), so it must never be called.
+            # Popups (and Tables with resizable_columns) are added even with no
+            # cursor of their own, so only warn if a widget really asked for
+            # a cursor - otherwise games that never use Cursor got the warning.
+            asked = any(w.cursor is not None for w, o, c in cls._widgets)
             cls._widgets = []
-            _warn_once("A widget has a cursor, but Cursor.update(tick) is never called. "
-                       "Add Cursor.update(tick) to update(tick) to make widget cursors work.")
+            if asked:
+                _warn_once("A widget has a cursor, but Cursor.update(tick) is never called. "
+                           "Add Cursor.update(tick) to update(tick) to make widget cursors work.")
 
     @classmethod
     def _scene_ended(cls, scene):
