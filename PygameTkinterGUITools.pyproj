@@ -4,7 +4,7 @@
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>f455a13a-f7b3-42d7-99ec-a801e987b2df</ProjectGuid>
     <ProjectHome>.</ProjectHome>
-    <StartupFile>examples\tiled_example.py</StartupFile>
+    <StartupFile>PygameTkinterGUITools.py</StartupFile>
     <SearchPath>
     </SearchPath>
     <WorkingDirectory>.</WorkingDirectory>
@@ -35,6 +35,8 @@
     <Compile Include="examples\label_example.py" />
     <Compile Include="examples\label_overflow_example.py" />
     <Compile Include="examples\overlay_window_example.py" />
+    <Compile Include="sharp_prototype\PygameTkinterGUITools.py" />
+    <Compile Include="sharp_prototype\try_example.py" />
     <Compile Include="tests\test_window_hotkeys_label.py" />
     <Compile Include="examples\popup_example.py" />
     <Compile Include="examples\sprite_example.py" />
@@ -49,6 +51,8 @@
     <Compile Include="examples\progressbar_example.py" />
     <Compile Include="examples\hearts_example.py" />
     <Compile Include="tests\test_hearts.py" />
+    <Compile Include="examples\fullscreen_example.py" />
+    <Compile Include="tests\test_fullscreen.py" />
     <Compile Include="examples\scale_spinbox_example.py" />
     <Compile Include="examples\settings_menu_example.py" />
     <Compile Include="examples\style_example.py" />
@@ -121,6 +125,7 @@
     <Folder Include="docs\" />
     <Folder Include="docs\__pycache__\" />
     <Folder Include="examples\" />
+    <Folder Include="sharp_prototype\" />
     <Folder Include="tests\" />
     <Folder Include="examples\assets\" />
     <Folder Include="examples\assets\sounds\" />

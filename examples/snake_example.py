@@ -24,8 +24,8 @@ from PygameTkinterGUITools import (Grid, Chain, KeyboardInput, Label, Particles,
                                    init_audio, HighScores, load_image)
 
 # ---------- Settings ----------
-CELL = 32
-COLS, ROWS = 20, 15
+CELL = 40
+COLS, ROWS = 32, 17              # 32 x 17 cells of 40 + 40 for the score = 1280 x 720
 WIDTH, HEIGHT = COLS * CELL, ROWS * CELL + 40
 FPS = 60
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")

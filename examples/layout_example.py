@@ -31,7 +31,7 @@ from PygameTkinterGUITools import (Root, Frame, LabelFrame, Label, Button, TextB
                                    StringVar, IntVar)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 

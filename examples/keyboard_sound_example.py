@@ -24,7 +24,7 @@ from PygameTkinterGUITools import (KeyboardInput, SoundEffect, init_audio, Label
                                    Progressbar)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
 SPEED = 250

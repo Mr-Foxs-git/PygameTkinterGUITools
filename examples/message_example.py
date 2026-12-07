@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import Message, Button, Separator
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 STORY = [
     "Welcome, traveller! This text is a Message. It wraps onto new lines by itself, "
@@ -44,10 +44,10 @@ def init_pygame():
     line = 0
     title = Message(WIDTH // 2, 60, "Message example", width=500, font_size=48,
                     justify="center", center=True)
-    rule = Separator(150, 100, length=500)
-    dialogue = Message(100, 380, STORY[0], width=600, bg=(20, 20, 60),
+    rule = Separator(WIDTH // 2 - 250, 100, length=500)
+    dialogue = Message(WIDTH // 2 - 300, 380, STORY[0], width=600, bg=(20, 20, 60),
                        fg=(255, 255, 255), padding=16, font_size=28)
-    next_button = Button(580, 520, 120, 45, "Next", command=next_line, font_size=26)
+    next_button = Button(WIDTH // 2 + 180, 520, 120, 45, "Next", command=next_line, font_size=26)
 
 
 def handle_inputs():

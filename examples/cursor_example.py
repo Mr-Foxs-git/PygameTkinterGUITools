@@ -23,9 +23,9 @@ from PygameTkinterGUITools import (Button, Cursor, Debug, Frame, Label, MouseInp
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
-PLAY_AREA = pg.Rect(0, 0, 560, HEIGHT)
+PLAY_AREA = pg.Rect(0, 0, WIDTH - 240, HEIGHT)
 
 
 def use_system_crosshair():
@@ -65,12 +65,12 @@ def init_pygame():
     Cursor.set("aim")                  # the normal pointer for this game
 
     # Something to aim at: the crosshair turns red while it is over it
-    target = SpriteObject(250, 250, 60, 60, bg=(230, 160, 40))
+    target = SpriteObject(480, 300, 60, 60, bg=(230, 160, 40))
     Cursor.attach(target, "aim_red")
 
     # The side panel shows the normal arrow (cursor="arrow").
     # Widgets inside it can choose their own pointer.
-    panel = Frame(560, 0, 240, HEIGHT, bg=(45, 45, 60), cursor="arrow")
+    panel = Frame(WIDTH - 240, 0, 240, HEIGHT, bg=(45, 45, 60), cursor="arrow")
     mode_label = Label(10, 20, "Picture crosshair", font_size=26)
     score_label = Label(10, 60, "Score: 0", font_size=26)
     panel.add(mode_label, score_label,

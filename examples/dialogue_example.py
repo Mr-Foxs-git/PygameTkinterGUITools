@@ -27,7 +27,7 @@ SOUNDS = os.path.join(ASSETS, "sounds")
 SAVE_FILE = os.path.join(HERE, "dialogue_save.json")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 PLAYER_SPEED = 200            # pixels per second
 
@@ -106,9 +106,9 @@ def init_pygame():
     keys.bind("down", "down")
     keys.bind("talk", "e")
 
-    player = pg.Rect(380, 300, 32, 32)
-    people = {"wizard": pg.Rect(180, 150, 48, 48),
-              "shopkeeper": pg.Rect(570, 150, 48, 48)}
+    player = pg.Rect(WIDTH // 2 - 16, 300, 32, 32)
+    people = {"wizard": pg.Rect(380, 150, 48, 48),
+              "shopkeeper": pg.Rect(850, 150, 48, 48)}
     pictures = {"wizard": os.path.join(ASSETS, "portrait_wizard.png"),
                 "shopkeeper": os.path.join(ASSETS, "portrait_shopkeeper.png")}
     coins = 12
@@ -118,7 +118,7 @@ def init_pygame():
     saved = load_data(SAVE_FILE, default={"flags": {}})
 
     click = SoundEffect(os.path.join(SOUNDS, "click.wav"), volume=0.3, cooldown=60)
-    dialogue = Dialogue(20, 410, 760, 170,
+    dialogue = Dialogue(WIDTH // 2 - 380, HEIGHT - 190, 760, 170,
                         speakers={"Wizard": {"portrait": pictures["wizard"]},
                                   "Shopkeeper": {"portrait": pictures["shopkeeper"],
                                                  "name_fg": (120, 230, 140),

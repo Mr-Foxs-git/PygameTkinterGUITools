@@ -22,7 +22,7 @@ from PygameTkinterGUITools import (TextBox, Button, Label, Combobox, Listbox,
                                    askstring, askinteger, init_audio, FocusGroup)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLICK = os.path.join(HERE, "assets", "sounds", "click.wav")

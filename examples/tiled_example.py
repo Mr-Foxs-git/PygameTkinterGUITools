@@ -41,7 +41,7 @@ from PygameTkinterGUITools import (TiledMap, World, Camera, ZoomCamera,
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SPEED = 200
 

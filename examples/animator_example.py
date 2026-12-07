@@ -23,7 +23,7 @@ from PygameTkinterGUITools import Animator, Label, SoundEffect, init_audio
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SPEED = 250                      # pixels per second
 RUN_SPEED = 450

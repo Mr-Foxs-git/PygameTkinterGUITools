@@ -24,7 +24,7 @@ GlobalKeys (hotkeys that work while another program is in front).
 Movement: Path, PathFollower, Patrol, NavGrid, Chaser, line_of_sight,
 TopDownBody, PlatformerBody, MovingPlatform.
 Game structure: Scenes, Scene, after, after_repeat, after_cancel, Countdown,
-save_data, load_data, HighScores, Debug.
+save_data, load_data, HighScores, Debug, Fullscreen.
 Layout (like tkinter): widget.grid() / pack() / place(), Root.
 Combat: Health, HeartsBar, Projectile, ProjectileGroup, Shooter, flash, blink,
 knockback, camera.shake.
@@ -53,7 +53,7 @@ Options you leave out come from the Style (see the Style class).
 import sys
 import pygame as pg
 
-__version__ = "1.3"      # see "Changes since v1.0" in README.md
+__version__ = "2.0"      # see "Changes since v1.0" in README.md
 
 # Some common colours
 WHITE = (255, 255, 255)
@@ -204,7 +204,9 @@ def get_font(font_name=None, font_size=24, font_style=None):
     words = _style_words(font_style)
     key = (font_name, font_size) if not words else (font_name, font_size, words)
     if key not in _font_cache:
-        _font_cache[key] = _make_font(font_name, font_size, words)
+        # _SharpFont works like the font, but can also make sharp big text
+        _font_cache[key] = _SharpFont(_make_font(font_name, font_size, words),
+                                      font_name, font_size, words)
     return _font_cache[key]
 
 
@@ -220,6 +222,7 @@ def load_image(image, size=None):
         surface = pg.image.load(image).convert_alpha() if isinstance(image, str) else image
         if size and surface.get_size() != tuple(size):
             surface = pg.transform.scale(surface, (int(size[0]), int(size[1])))
+        _static_pictures.add(surface)      # it won't change: keep big copies of it
         _image_cache[key] = surface
     return _image_cache[key]
 
@@ -318,7 +321,7 @@ def _bevel(screen, rect, base, relief, width, radius=0):
     else:
         # Round corners: a dark box, a light box moved up-left over it, then
         # cut out the middle so only the edge is left
-        edge = pg.Surface(rect.size, pg.SRCALPHA)
+        edge = _layer(rect.size)
         whole = edge.get_rect()
         pg.draw.rect(edge, dark, whole, border_radius=radius)
         pg.draw.rect(edge, light, whole.inflate(-width, -width).move(-width // 2, -width // 2),
@@ -335,7 +338,7 @@ def _soft_shadow(screen, rect, radius, colour, size, drop):
     size = how far the blur spreads, drop = how far down the shadow sits.
     """
     r, g, b, a = pg.Color(colour)
-    layer = pg.Surface((rect.width + size * 2, rect.height + size * 2), pg.SRCALPHA)
+    layer = _layer((rect.width + size * 2, rect.height + size * 2))
     for i in range(size, -1, -1):            # biggest and faintest first
         alpha = round(a * (size - i + 1) / (size + 1))
         box = pg.Rect(size - i, size - i, rect.width + i * 2, rect.height + i * 2)
@@ -898,7 +901,7 @@ class Widget:
         alpha = self._fade_alpha()
         if alpha is None:
             return not self.visible           # a fade-out has just finished
-        layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
+        layer = _layer(screen.get_size())
         self._in_fade_layer = True
         try:
             self.draw(layer, offset)
@@ -1109,6 +1112,8 @@ class Debug:
     def toggle(cls):
         cls.on = not cls.on
         Path.show_all = cls.on
+        if cls.on:
+            Fullscreen._scale_tip()
 
     @classmethod
     def handle_event(cls, event):
@@ -1116,6 +1121,823 @@ class Debug:
             cls.toggle()
             return True
         return False
+
+# ================================
+# Fullscreen
+# ================================
+
+class Fullscreen:
+    """
+    Makes fullscreen work properly and keeps text and shapes sharp.
+    Nothing to switch on: once this library is imported, the normal pygame
+    ways just work:
+
+        screen = pg.display.set_mode((WIDTH, HEIGHT), pg.FULLSCREEN)
+        pg.display.toggle_fullscreen()
+
+    Or let the player press F11 (in handle_inputs()):
+
+        Fullscreen.handle_event(event)
+
+    Why this is needed: plain pygame fullscreen CHANGES THE MONITOR'S
+    RESOLUTION to your game's size (e.g. 800x600). That stretches the game,
+    makes it blurry, and Windows squashes every other open window to fit
+    the smaller screen. This library does it a better way (v2.0):
+      - the monitor stays as it is, so other windows are left alone,
+      - the game is made as big as fits WITHOUT stretching (black bars at
+        the sides if the shapes don't match),
+      - text and shapes are drawn at the screen's REAL resolution, so they
+        stay smooth and sharp instead of blocky ("sharp drawing"),
+      - Windows is told the game does its own scaling, so laptops set to
+        125% or 150% show a sharp window of the right size.
+    Your screen is still WIDTH x HEIGHT: use game positions like always.
+    Mouse positions are changed to game positions for you, so buttons and
+    other widgets keep working.
+
+        Fullscreen.toggle()          # fullscreen on / off
+        Fullscreen.set(True)         # fullscreen on (False = window)
+        Fullscreen.is_on()           # True while fullscreen
+        Fullscreen.scale()           # how many times bigger the game is shown
+        Fullscreen.key = pg.K_F11    # the key handle_event() uses
+
+    Choose the look (set these BEFORE pg.display.set_mode):
+
+        Fullscreen.style = "pixel"   # retro: the whole game made bigger in
+                                     # blocks (how v1.3 looked)
+        Fullscreen.pictures = "smooth"   # photos / painted art made bigger
+                                         # smoothly (default "pixel" keeps
+                                         # pixel art crisp)
+        Fullscreen.fix = False       # plain pygame fullscreen (not advised)
+
+    Text you make yourself with pg.font is made bigger like a picture: use
+    get_font() (or a Label) for sharp text.
+    With Debug on (F1) and style "pixel", a tip is printed if the game is
+    shown an uneven number of times bigger (e.g. 1.8x).
+    """
+
+    fix = True
+    key = pg.K_F11
+    style = "smooth"         # "smooth": drawn at the screen's real resolution
+                             # "pixel": the whole game made bigger in blocks
+    pictures = "pixel"       # how pictures are made bigger: "pixel" (crisp
+                             # pixel art) or "smooth" (photos, painted art)
+
+    _last = None             # the last set_mode() the game asked for
+    _real_set_mode = None    # pygame's own functions (saved by _install)
+    _real_toggle = None
+
+    # ---- for students ----
+    @classmethod
+    def handle_event(cls, event):
+        """Fullscreen on / off when the player presses Fullscreen.key (F11)."""
+        if event.type == pg.KEYDOWN and event.key == cls.key:
+            cls.toggle()
+            return True
+        return False
+
+    @classmethod
+    def toggle(cls):
+        """Switch between fullscreen and a window."""
+        cls.set(not cls.is_on())
+
+    @classmethod
+    def set(cls, on=True):
+        """Fullscreen on (True) or back to a window (False)."""
+        screen = pg.display.get_surface()
+        if screen is None or cls._last is None:
+            _warn_once("Fullscreen: make the window first with "
+                       "pg.display.set_mode((WIDTH, HEIGHT)).")
+            return
+        if on == cls.is_on():
+            return
+        size, flags, depth, display, vsync = cls._last
+        if tuple(size) == (0, 0):
+            size = screen.get_size()
+        if on:
+            flags = flags | pg.FULLSCREEN
+        else:
+            flags = flags & ~pg.FULLSCREEN
+        # set_mode keeps the same screen Surface, so the game's `screen`
+        # variable still works afterwards.
+        pg.display.set_mode(size, flags, depth, display, vsync)
+
+    @classmethod
+    def is_on(cls):
+        """True while the game is fullscreen."""
+        if pg.display.get_surface() is None:
+            return False
+        return bool(pg.display.is_fullscreen())
+
+    @classmethod
+    def scale(cls):
+        """How many times bigger than WIDTH x HEIGHT the game is shown (1.0 in a window)."""
+        screen = pg.display.get_surface()
+        if screen is None:
+            return 1.0
+        if _Canvas.active:
+            return _Canvas.scale
+        w, h = screen.get_size()
+        window_w, window_h = pg.display.get_window_size()
+        if w == 0 or h == 0:
+            return 1.0
+        return min(window_w / w, window_h / h)
+
+    # ---- how it works (inside the library) ----
+    @classmethod
+    def _set_mode(cls, size=(0, 0), flags=0, depth=0, display=0, vsync=0):
+        """
+        Takes the place of pg.display.set_mode(). A window (no FULLSCREEN)
+        is made exactly as before. Fullscreen gets the SCALED flag added,
+        which keeps the monitor's resolution instead of changing it.
+        """
+        cls._last = (size, flags, depth, display, vsync)
+        real = cls._real_set_mode
+        if cls.fix and cls.style != "pixel" and not (flags & pg.OPENGL) \
+                and tuple(size) != (0, 0):
+            return cls._sharp_set_mode(size, flags, depth, display, vsync)
+        _Canvas.stop()
+        if not cls.fix or not (flags & pg.FULLSCREEN) or (flags & pg.OPENGL):
+            return real(size, flags, depth, display, vsync)
+        cls._windows_dpi()
+        if tuple(size) == (0, 0):
+            # (0, 0) means "the whole screen at its real size" - pygame
+            # already does that without changing the monitor.
+            return real(size, flags, depth, display, vsync)
+        try:
+            screen = real(size, flags | pg.SCALED, depth, display, vsync)
+        except pg.error:
+            # Some computers (and the tests' dummy screen) can't do SCALED:
+            # fall back to plain pygame fullscreen rather than crash.
+            return real(size, flags, depth, display, vsync)
+        if Debug.on:
+            cls._scale_tip()
+        return screen
+
+    @classmethod
+    def _sharp_set_mode(cls, size, flags, depth, display, vsync):
+        """
+        Sharp drawing: make the real window at the screen's real
+        resolution, and give the game a WIDTH x HEIGHT screen whose drawing
+        is done at that resolution (see _Canvas).
+        """
+        real = cls._real_set_mode
+        flags = flags & ~pg.SCALED
+        cls._windows_dpi()
+        try:
+            if flags & pg.FULLSCREEN:
+                # (0, 0) = the screen's own size, so the monitor isn't changed
+                window = real((0, 0), flags, depth, display, vsync)
+            else:
+                zoom = min(cls._windows_zoom(), cls._fit_zoom(size, display))
+                window = real((round(size[0] * zoom), round(size[1] * zoom)),
+                              flags, depth, display, vsync)
+        except pg.error:
+            _Canvas.stop()
+            return real(size, flags, depth, display, vsync)
+        return _Canvas.start(tuple(size), window)
+
+    @staticmethod
+    def _windows_zoom():
+        """Windows' display scaling (1.5 for 150%), or 1 on other computers."""
+        if sys.platform != "win32":
+            return 1.0
+        try:
+            import ctypes
+            return ctypes.windll.user32.GetDpiForSystem() / 96
+        except (AttributeError, OSError):
+            return 1.0
+
+    @staticmethod
+    def _fit_zoom(size, display=0):
+        """
+        The biggest zoom that still fits the window on the screen, leaving
+        room for the title bar and the taskbar. A 1280 x 720 game on a
+        1366 x 768 laptop is shown a little smaller instead of hanging off
+        the bottom of the screen.
+        """
+        try:
+            screen_w, screen_h = pg.display.get_desktop_sizes()[display]
+        except (pg.error, IndexError, AttributeError):
+            return 1.0
+        if screen_w <= 0 or screen_h <= 0:
+            return 1.0
+        return min((screen_w - 40) / size[0], (screen_h - 110) / size[1])
+
+    @classmethod
+    def _toggle_fullscreen(cls):
+        """Takes the place of pg.display.toggle_fullscreen()."""
+        if not cls.fix or cls._last is None or (cls._last[1] & pg.OPENGL) \
+                or pg.display.get_surface() is None:
+            return cls._real_toggle()
+        cls.toggle()
+        return 1
+
+    @staticmethod
+    def _windows_dpi():
+        """
+        Tell Windows the game does its own scaling ("DPI aware"). Without
+        this, on a laptop set to 125% or 150%, Windows draws the game
+        smaller and then stretches the picture, which blurs it.
+        Only done before the first window is made: a window that already
+        exists can't change, and changing half-way would mix up sizes.
+        """
+        if sys.platform != "win32" or pg.display.get_surface() is not None:
+            return
+        try:
+            import ctypes
+            try:
+                # 2 = "per monitor": sharp on every monitor (Windows 8.1+)
+                changed = ctypes.windll.shcore.SetProcessDpiAwareness(2) == 0
+            except (AttributeError, OSError):
+                changed = bool(ctypes.windll.user32.SetProcessDPIAware())   # older Windows
+        except (AttributeError, OSError):
+            return
+        if changed:
+            # pygame measured the screen before Windows told it the real
+            # size, so measure again (keeping the window title).
+            caption = pg.display.get_caption()
+            pg.display.quit()
+            pg.display.init()
+            if caption:
+                pg.display.set_caption(*caption)
+
+    @classmethod
+    def _scale_tip(cls):
+        """With Debug on: say if the game is shown an uneven number of times bigger."""
+        if not cls.is_on() or _Canvas.active:
+            return            # sharp drawing has no uneven pixels to warn about
+        s = cls.scale()
+        if abs(s - round(s)) < 0.01:
+            return
+        w, h = pg.display.get_surface().get_size()
+        screen_w, screen_h = pg.display.get_window_size()
+        sizes = [f"{screen_w // n}x{screen_h // n}" for n in (1, 2, 3)
+                 if screen_w % n == 0 and screen_h % n == 0]
+        _warn_once(f"Fullscreen: your {w}x{h} game is shown {s:.2f} times bigger "
+                   f"on this {screen_w}x{screen_h} screen, so some pixels come out "
+                   f"a little uneven. For the sharpest look, use a game size that "
+                   f"fits the screen a whole number of times, e.g. "
+                   f"{' or '.join(sizes)}.")
+
+    @classmethod
+    def _install(cls):
+        """Put the fixed versions in place of pygame's (once)."""
+        if getattr(pg.display.set_mode, "_fullscreen_fix", False):
+            return            # already done (the library was imported twice)
+        cls._real_set_mode = pg.display.set_mode
+        cls._real_toggle = pg.display.toggle_fullscreen
+
+        def set_mode(size=(0, 0), flags=0, depth=0, display=0, vsync=0):
+            return Fullscreen._set_mode(size, flags, depth, display, vsync)
+
+        def toggle_fullscreen():
+            return Fullscreen._toggle_fullscreen()
+
+        set_mode.__doc__ = cls._real_set_mode.__doc__
+        toggle_fullscreen.__doc__ = cls._real_toggle.__doc__
+        set_mode._fullscreen_fix = True
+        pg.display.set_mode = set_mode
+        pg.display.toggle_fullscreen = toggle_fullscreen
+
+
+Fullscreen._install()
+
+
+# ================================
+# Sharp drawing (the game is drawn at the screen's real resolution)
+# ================================
+#
+# How it works, in short: when the game is shown bigger than WIDTH x HEIGHT
+# (fullscreen, or a laptop set to 150%), the game's `screen` is a
+# _GameScreen. It still measures WIDTH x HEIGHT, but everything drawn on it
+# goes onto _Canvas.canvas, which is the real window at its real size.
+# Positions and sizes are multiplied by _Canvas.scale AS THINGS ARE DRAWN,
+# so text and shapes are drawn with real pixels instead of being stretched.
+# Mouse positions are divided by the scale, so the game never notices.
+
+def _real_rect(rect, s):
+    """A game Rect -> real pixels at scale s. Neighbouring rects still meet exactly."""
+    rect = pg.Rect(rect)
+    left, top = round(rect.left * s), round(rect.top * s)
+    return pg.Rect(left, top, round(rect.right * s) - left, round(rect.bottom * s) - top)
+
+
+def _game_rect(rect, s):
+    """Real pixels -> a game Rect (for the rects pg.draw gives back)."""
+    left, top = int(rect.left / s), int(rect.top / s)
+    return pg.Rect(left, top, int(round(rect.right / s)) - left,
+                   int(round(rect.bottom / s)) - top)
+
+
+class _Twin(pg.Surface):
+    """
+    A normal-size picture that also carries a sharp, bigger copy of itself
+    (_hi, made for scale _hi_scale). Library text is made like this: when it
+    is drawn on a screen that is shown bigger, the sharp copy is used
+    instead of stretching the small one.
+    """
+    _hi = None
+    _hi_scale = 1.0
+
+    def subsurface(self, *rect):
+        part = pg.Surface.subsurface(self, *rect)
+        if self._hi is None:
+            return part
+        r = pg.Rect(*rect) if len(rect) > 1 else pg.Rect(rect[0])
+        hi_r = _real_rect(r, self._hi_scale).clip(self._hi.get_rect())
+        return _make_twin(part, self._hi.subsurface(hi_r), self._hi_scale)
+
+    def copy(self):
+        low = pg.Surface.copy(self)
+        if self._hi is None:
+            return low
+        return _make_twin(low, self._hi.copy(), self._hi_scale)
+
+
+def _make_twin(low, hi, scale):
+    """Copy `low` into a _Twin that also remembers the sharp picture `hi`."""
+    if low.get_flags() & pg.SRCALPHA:
+        twin = _Twin(low.get_size(), pg.SRCALPHA, 32)
+        twin.blit(low, (0, 0), special_flags=pg.BLEND_RGBA_MAX)   # an exact copy
+    else:
+        twin = _Twin(low.get_size(), 0, low)
+        twin.blit(low, (0, 0))
+        if low.get_colorkey() is not None:
+            twin.set_colorkey(low.get_colorkey())
+    if low.get_alpha() is not None and not low.get_flags() & pg.SRCALPHA:
+        twin.set_alpha(low.get_alpha())
+    twin._hi = hi
+    twin._hi_scale = scale
+    return twin
+
+
+class _SharpFont:
+    """
+    Wraps a pygame font (get_font() gives these). It works exactly like the
+    font inside it, but render() also makes a sharp, bigger copy of the
+    text when the game is being shown bigger than WIDTH x HEIGHT.
+    """
+
+    def __init__(self, font, name, size, words):
+        self._font = font
+        self._recipe = (name, size, tuple(words))
+
+    def __getattr__(self, name):
+        return getattr(self._font, name)      # size(), get_linesize()... as normal
+
+    def render(self, text, antialias, color, background=None):
+        low = self._font.render(text, antialias, color, background)
+        scale = _Canvas.scale
+        if not _Canvas.active or abs(scale - 1) < 0.01 or low.get_width() == 0:
+            return low
+        hi = _Canvas.big_font(self._recipe, scale, self._font).render(
+            text, antialias, color, background)
+        return _make_twin(low, hi, scale)
+
+    def _style(self, word, on):
+        words = tuple(w for w in self._recipe[2] if w != word) + ((word,) if on else ())
+        self._recipe = self._recipe[:2] + (words,)
+
+    # Style changes go to both the normal and the big font
+    def set_bold(self, value):
+        self._font.set_bold(value)
+        self._style("bold", value)
+
+    def set_italic(self, value):
+        self._font.set_italic(value)
+        self._style("italic", value)
+
+    def set_underline(self, value):
+        self._font.set_underline(value)
+        self._style("underline", value)
+
+
+def _sharp_blit(target, s, source, dest, area=None, special_flags=0):
+    """
+    Draw `source` (a game-size picture) onto `target` (real pixels, scale s)
+    at game position `dest`. Returns the game Rect that was drawn on.
+    """
+    if isinstance(dest, pg.Rect) or len(dest) == 4:
+        x, y = dest[0], dest[1]
+    else:
+        x, y = dest
+    if area is not None:
+        area = pg.Rect(area).clip(source.get_rect())
+    w, h = (area.size if area is not None else source.get_size())
+    game_rect = pg.Rect(int(x), int(y), w, h)
+    real_rect = _real_rect(game_rect, s)
+    if real_rect.width <= 0 or real_rect.height <= 0:
+        return game_rect
+    hi = getattr(source, "_hi", None)
+    if hi is not None and abs(source._hi_scale - s) < 0.01:
+        # A sharp copy is ready (library text and layers): use it as it is
+        hi.set_alpha(source.get_alpha())
+        hi_area = None
+        if area is not None:
+            hi_area = pg.Rect(round(area.x * s), round(area.y * s),
+                              real_rect.width, real_rect.height)
+        target.blit(hi, real_rect.topleft, hi_area, special_flags)
+        return game_rect
+    picture = source.subsurface(area) if area is not None else source
+    big = _Canvas.scaled(picture, real_rect.size)
+    if big is not picture:
+        big.set_alpha(source.get_alpha())
+    target.blit(big, real_rect.topleft, None, special_flags)
+    return game_rect
+
+
+class _GameScreen(pg.Surface):
+    """
+    The `screen` your game draws on when sharp drawing is on. It measures
+    WIDTH x HEIGHT like always, but everything drawn on it really goes onto
+    _Canvas.canvas (the real window). fill(), blit() and every pg.draw
+    function change positions and sizes to real pixels as they draw.
+    """
+
+    def fill(self, color, rect=None, special_flags=0):
+        if rect is None:
+            _Canvas.canvas.fill(color, None, special_flags)
+            return self.get_rect()
+        rect = pg.Rect(rect)
+        _Canvas.canvas.fill(color, _real_rect(rect, _Canvas.scale), special_flags)
+        return rect.clip(self.get_rect())
+
+    def blit(self, source, dest, area=None, special_flags=0):
+        return _sharp_blit(_Canvas.canvas, _Canvas.scale, source, dest, area, special_flags)
+
+    def blits(self, blit_sequence, doreturn=1):
+        rects = [self.blit(*item) for item in blit_sequence]
+        return rects if doreturn else None
+
+    def get_at(self, pos):
+        s = _Canvas.scale
+        return _Canvas.canvas.get_at((int(pos[0] * s), int(pos[1] * s)))
+
+    def set_at(self, pos, color):
+        self.fill(color, (int(pos[0]), int(pos[1]), 1, 1))
+
+    def set_clip(self, *rect):
+        rect = rect[0] if len(rect) == 1 else (rect or None)
+        _Canvas.clip = None if rect is None else pg.Rect(rect)
+        _Canvas.canvas.set_clip(None if rect is None else _real_rect(rect, _Canvas.scale))
+
+    def get_clip(self):
+        return pg.Rect(_Canvas.clip) if _Canvas.clip is not None else self.get_rect()
+
+    def copy(self):
+        """A WIDTH x HEIGHT copy of the screen (with a sharp copy inside it)."""
+        low = pg.transform.smoothscale(_Canvas.canvas, self.get_size())
+        return _make_twin(low, _Canvas.canvas.copy(), _Canvas.scale)
+
+
+class _Layer(_Twin):
+    """
+    A see-through picture the library draws on before putting it on the
+    screen (fading frames, shadows, particles...). Everything drawn on it is
+    drawn twice: at game size (so it still works like a normal Surface) and
+    at real size in _hi (so it stays sharp on the screen).
+    """
+
+    def fill(self, color, rect=None, special_flags=0):
+        result = pg.Surface.fill(self, color, rect, special_flags)
+        self._hi.fill(color, None if rect is None else _real_rect(rect, self._hi_scale),
+                      special_flags)
+        return result
+
+    def blit(self, source, dest, area=None, special_flags=0):
+        result = pg.Surface.blit(self, source, dest, area, special_flags)
+        _sharp_blit(self._hi, self._hi_scale, source, dest, area, special_flags)
+        return result
+
+    def blits(self, blit_sequence, doreturn=1):
+        rects = [self.blit(*item) for item in blit_sequence]
+        return rects if doreturn else None
+
+
+def _layer(size, flags=pg.SRCALPHA):
+    """
+    A Surface for the library to draw on before blitting it to the screen.
+    While sharp drawing is on it is a _Layer (stays sharp), otherwise a
+    normal Surface.
+    """
+    size = (max(1, int(size[0])), max(1, int(size[1])))
+    s = _Canvas.scale
+    if not _Canvas.active or abs(s - 1) < 0.01:
+        return pg.Surface(size, flags)
+    layer = _Layer(size, flags, 32) if flags & pg.SRCALPHA else _Layer(size, flags)
+    layer._hi = pg.Surface((max(1, round(size[0] * s)), max(1, round(size[1] * s))), flags,
+                           32 if flags & pg.SRCALPHA else 0)
+    layer._hi_scale = s
+    return layer
+
+
+class _Canvas:
+    """
+    Keeps the real-resolution canvas (part of the window) and the numbers
+    to change game positions into real pixels.
+    """
+
+    active = False
+    canvas = None            # the real-resolution picture of the game
+    screen = None            # the _GameScreen the game draws on
+    scale = 1.0              # real pixels for each game pixel
+    offset = (0, 0)          # where the canvas sits in the window (black bars)
+    clip = None
+    real = {}                # pygame's own functions, saved by _install_sharp()
+    _big_fonts = {}
+    _scaled = None           # picture -> {size: bigger copy}
+
+    @classmethod
+    def start(cls, game_size, display):
+        """Make the canvas for a game of game_size shown on the window `display`."""
+        w, h = game_size
+        real_w, real_h = display.get_size()
+        cls.scale = min(real_w / w, real_h / h)
+        canvas_size = (round(w * cls.scale), round(h * cls.scale))
+        cls.offset = ((real_w - canvas_size[0]) // 2, (real_h - canvas_size[1]) // 2)
+        # The canvas is part of the real window itself (nothing to copy);
+        # the rest of the window is the black bars.
+        display.fill((0, 0, 0))
+        cls.canvas = display.subsurface(pg.Rect(cls.offset, canvas_size))
+        cls.clip = None
+        if cls.screen is None or cls.screen.get_size() != (w, h):
+            cls.screen = _GameScreen((w, h))
+        cls._big_fonts.clear()
+        cls.active = True
+        return cls.screen
+
+    @classmethod
+    def stop(cls):
+        cls.active = False
+
+    @classmethod
+    def mouse_to_game(cls, pos):
+        """Real window pixels (the mouse) -> game position."""
+        return (int((pos[0] - cls.offset[0]) / cls.scale),
+                int((pos[1] - cls.offset[1]) / cls.scale))
+
+    @classmethod
+    def big_font(cls, recipe, scale, small_font):
+        """The same font, scale times bigger (made once)."""
+        name, size, words = recipe
+        big = max(1, round(size * scale))
+        key = (name, big, tuple(sorted(set(words))))
+        if key not in cls._big_fonts:
+            font = _make_font(name, big, key[2])
+            if small_font.get_underline():
+                font.set_underline(True)
+            cls._big_fonts[key] = font
+        return cls._big_fonts[key]
+
+    @classmethod
+    def scaled(cls, picture, size):
+        """
+        `picture` made `size` real pixels big. Pictures use blocky scaling
+        (crisp pixel art) unless Fullscreen.pictures = "smooth". Bigger
+        copies of pictures that never change (loaded from files) are kept.
+        """
+        if picture.get_size() == size:
+            return picture
+        remember = picture in _static_pictures
+        if remember:
+            if cls._scaled is None:
+                import weakref
+                cls._scaled = weakref.WeakKeyDictionary()
+            sizes = cls._scaled.setdefault(picture, {})
+            if size in sizes:
+                return sizes[size]
+        big = None
+        if Fullscreen.pictures == "smooth":
+            try:
+                big = pg.transform.smoothscale(picture, size)
+            except ValueError:            # smoothscale needs a 24 / 32 bit picture
+                big = None
+        if big is None:
+            big = _Canvas.real["scale"](picture, size)
+        if picture.get_colorkey() is not None:
+            big.set_colorkey(picture.get_colorkey())
+        if remember:
+            sizes[size] = big
+        return big
+
+
+# Pictures that never change (loaded from files), so their bigger copies can be kept
+import weakref as _weakref
+_static_pictures = _weakref.WeakSet()
+
+
+def _sharp_draw(name):
+    """
+    Make a pg.draw function that also works on the game screen and on
+    layers: positions and sizes are changed to real pixels, then pygame
+    draws. Any other Surface is drawn on exactly as before.
+    """
+    real = getattr(pg.draw, name)
+
+    def scaled_call(target, s, color, args, kwargs):
+        """Draw on `target` (real pixels, scale s); return the game Rect."""
+        def width_of(width):
+            return 0 if width <= 0 else max(1, round(width * s))
+
+        def point(p):
+            return (p[0] * s, p[1] * s)
+
+        if name == "rect":
+            names = ["rect", "width", "border_radius", "border_top_left_radius",
+                     "border_top_right_radius", "border_bottom_left_radius",
+                     "border_bottom_right_radius"]
+            values = dict(zip(names, args))
+            values.update(kwargs)
+            values["rect"] = _real_rect(values["rect"], s)
+            if "width" in values:
+                values["width"] = width_of(values["width"])
+            for key in names[2:]:
+                if values.get(key, 0) > 0:
+                    values[key] = round(values[key] * s)
+            return _game_rect(real(target, color, **values), s)
+        if name == "circle":
+            values = dict(zip(["center", "radius", "width"], args))
+            values.update(kwargs)
+            center = point(values["center"])
+            radius = values["radius"] * s
+            width = width_of(values.get("width", 0))
+            parts = any(k.startswith("draw_") for k in values)
+            if width == 0 and not parts and radius >= 2 and Fullscreen.style != "pixel":
+                # A smooth edge: a filled circle with an anti-aliased outline
+                from pygame import gfxdraw
+                cx, cy, r = round(center[0]), round(center[1]), round(radius)
+                gfxdraw.aacircle(target, cx, cy, r, color)
+                gfxdraw.filled_circle(target, cx, cy, r, color)
+                return _game_rect(pg.Rect(cx - r, cy - r, 2 * r + 1, 2 * r + 1), s)
+            values["center"], values["radius"] = center, radius
+            if "width" in values:
+                values["width"] = width
+            return _game_rect(real(target, color, **values), s)
+        if name == "ellipse":
+            width = args[1] if len(args) > 1 else kwargs.get("width", 0)
+            return _game_rect(real(target, color, _real_rect(args[0], s), width_of(width)), s)
+        if name == "arc":
+            width = args[3] if len(args) > 3 else kwargs.get("width", 1)
+            return _game_rect(real(target, color, _real_rect(args[0], s), args[1], args[2],
+                                   width_of(width)), s)
+        if name == "line":
+            width = args[2] if len(args) > 2 else kwargs.get("width", 1)
+            return _game_rect(real(target, color, point(args[0]), point(args[1]),
+                                   width_of(width)), s)
+        if name == "lines":
+            width = args[2] if len(args) > 2 else kwargs.get("width", 1)
+            return _game_rect(real(target, color, args[0], [point(p) for p in args[1]],
+                                   width_of(width)), s)
+        if name == "aaline":
+            return _game_rect(real(target, color, point(args[0]), point(args[1]), *args[2:]), s)
+        if name == "aalines":
+            return _game_rect(real(target, color, args[0], [point(p) for p in args[1]],
+                                   *args[2:]), s)
+        if name == "polygon":
+            width = args[1] if len(args) > 1 else kwargs.get("width", 0)
+            return _game_rect(real(target, color, [point(p) for p in args[0]],
+                                   width_of(width)), s)
+        return real(target, color, *args, **kwargs)
+
+    def draw(surface, color, *args, **kwargs):
+        if isinstance(surface, _GameScreen) and _Canvas.active:
+            return scaled_call(_Canvas.canvas, _Canvas.scale, color, args, kwargs)
+        if isinstance(surface, _Layer):
+            scaled_call(surface._hi, surface._hi_scale, color, args, kwargs)
+        return real(surface, color, *args, **kwargs)
+
+    draw.__doc__ = real.__doc__
+    return draw
+
+
+def _sharp_transform(name):
+    """
+    Make a pg.transform function that keeps the sharp copy of library text
+    and layers (so a rotated or flipped label is still sharp).
+    """
+    real = getattr(pg.transform, name)
+
+    def transform(surface, *args, **kwargs):
+        result = real(surface, *args, **kwargs)
+        hi = getattr(surface, "_hi", None)
+        if hi is None:
+            return result
+        s = surface._hi_scale
+        if name in ("scale", "smoothscale"):
+            size = args[0] if args else kwargs.get("size")
+            big = (max(1, round(size[0] * s)), max(1, round(size[1] * s)))
+            try:
+                hi_result = pg.transform.smoothscale(hi, big) if name == "smoothscale" \
+                    else _Canvas.real["scale"](hi, big)
+            except ValueError:
+                hi_result = _Canvas.real["scale"](hi, big)
+        else:
+            hi_result = real(hi, *args, **kwargs)
+        return _make_twin(result, hi_result, s)
+
+    transform.__doc__ = real.__doc__
+    return transform
+
+
+def _install_sharp():
+    """Put the sharp versions of pygame's functions in place (once)."""
+    if _Canvas.real:
+        return
+    real = _Canvas.real
+    real["flip"] = pg.display.flip
+    real["update"] = pg.display.update
+    real["get_surface"] = pg.display.get_surface
+    real["event_get"] = pg.event.get
+    real["event_poll"] = pg.event.poll
+    real["event_wait"] = pg.event.wait
+    real["mouse_get_pos"] = pg.mouse.get_pos
+    real["mouse_set_pos"] = pg.mouse.set_pos
+    real["image_save"] = pg.image.save
+    real["image_load"] = pg.image.load
+    real["scale"] = pg.transform.scale
+
+    for name in ("rect", "circle", "ellipse", "arc", "line", "lines",
+                 "aaline", "aalines", "polygon"):
+        setattr(pg.draw, name, _sharp_draw(name))
+    for name in ("rotate", "flip", "scale", "smoothscale", "rotozoom"):
+        setattr(pg.transform, name, _sharp_transform(name))
+
+    def update(*args):
+        if _Canvas.active:
+            return real["flip"]()          # the whole canvas is new each frame
+        return real["update"](*args)
+
+    def get_surface():
+        window = real["get_surface"]()
+        if _Canvas.active and window is not None:
+            return _Canvas.screen
+        return window
+
+    mouse_types = (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP)
+
+    def to_game(event):
+        """Mouse events come in real pixels: change them to game positions."""
+        if not _Canvas.active or event.type not in mouse_types or not hasattr(event, "pos"):
+            return event
+        values = dict(event.__dict__)
+        values["pos"] = _Canvas.mouse_to_game(event.pos)
+        if "rel" in values:
+            values["rel"] = (int(event.rel[0] / _Canvas.scale), int(event.rel[1] / _Canvas.scale))
+        return pg.event.Event(event.type, values)
+
+    def event_get(*args, **kwargs):
+        return [to_game(e) for e in real["event_get"](*args, **kwargs)]
+
+    def event_poll():
+        return to_game(real["event_poll"]())
+
+    def event_wait(*args, **kwargs):
+        return to_game(real["event_wait"](*args, **kwargs))
+
+    def mouse_get_pos(*args, **kwargs):
+        pos = real["mouse_get_pos"](*args, **kwargs)
+        return _Canvas.mouse_to_game(pos) if _Canvas.active else pos
+
+    def mouse_set_pos(*args):
+        pos = args[0] if len(args) == 1 else args
+        if _Canvas.active:
+            pos = (pos[0] * _Canvas.scale + _Canvas.offset[0],
+                   pos[1] * _Canvas.scale + _Canvas.offset[1])
+        return real["mouse_set_pos"](pos)
+
+    def image_save(surface, *args, **kwargs):
+        if isinstance(surface, _GameScreen) and _Canvas.active:
+            surface = _Canvas.canvas      # save the sharp picture
+        return real["image_save"](surface, *args, **kwargs)
+
+    def image_load(*args, **kwargs):
+        picture = real["image_load"](*args, **kwargs)
+        _static_pictures.add(picture)
+        return picture
+
+    def stop_on(real_quit):
+        """pg.quit() / pg.display.quit(): the canvas and big fonts go too."""
+        def quit_and_stop():
+            _Canvas.stop()
+            _Canvas._big_fonts.clear()      # fonts can't be used after pygame quits
+            return real_quit()
+        quit_and_stop.__doc__ = real_quit.__doc__
+        return quit_and_stop
+
+    pg.quit = stop_on(pg.quit)
+    pg.display.quit = stop_on(pg.display.quit)
+    pg.display.update = update
+    pg.display.get_surface = get_surface
+    pg.event.get = event_get
+    pg.event.poll = event_poll
+    pg.event.wait = event_wait
+    pg.mouse.get_pos = mouse_get_pos
+    pg.mouse.set_pos = mouse_set_pos
+    pg.image.save = image_save
+    pg.image.load = image_load
+
+
+_install_sharp()
 
 
 class Layout:
@@ -1394,7 +2216,7 @@ class Label(Widget):
             extra = full_height - text_height
         width = max(widths) + 2 * edge + abs(shadow_x)
         height = text_height + extra + 2 * edge + abs(shadow_y)
-        picture = pg.Surface((max(1, width), max(1, height)), pg.SRCALPHA)
+        picture = _layer((max(1, width), max(1, height)))
         # Where the text itself goes (the shadow can stick out up or left too)
         left = edge + max(0, -shadow_x)
         top = edge + max(0, -shadow_y) + extra // 2
@@ -1892,7 +2714,7 @@ class Button(Widget):
         else:
             # Shadow
             if self.shadow:
-                shadow_surface = pg.Surface(r.size, pg.SRCALPHA)
+                shadow_surface = _layer(r.size)
                 pg.draw.rect(shadow_surface, self.cget("shadow_color"),
                              shadow_surface.get_rect(), border_radius=radius)
                 screen.blit(shadow_surface, r.move(self.shadow_offset))
@@ -3333,7 +4155,7 @@ class CodeEditor(_TextArea):
         current_line_bg  - tint on the line with the cursor
         error_line_bg    - tint on lines marked with mark_line()
         match_bg         - tint on words found with Find
-        bracket_color    - outline round a bracket and its partner
+        bracket_color    - soft tint behind a bracket and its partner
         state          - "disabled" makes it read only
 
     Keys: arrows, Home, End, Page Up / Down, Ctrl + arrows (a word at a time),
@@ -3952,11 +4774,15 @@ class CodeEditor(_TextArea):
                     if spot[0] == line:
                         x = area.x + spot[1] * char_w - self.scroll_x
                         pg.draw.rect(screen, self.cget("error_line_bg"), (x, y, char_w, line_h))
-            self._draw_code_line(screen, area, line, y, font)
+            # A bracket next to the cursor and its partner get a soft tint
+            # behind them (not a box, which looked like a place to type)
             for spot in brackets:
                 if spot[0] == line:
                     x = area.x + spot[1] * char_w - self.scroll_x
-                    pg.draw.rect(screen, self.cget("bracket_color"), (x, y, char_w, line_h), 2)
+                    tint = pg.Surface((char_w, line_h), pg.SRCALPHA)
+                    tint.fill((*pg.Color(self.cget("bracket_color"))[:3], 70))
+                    screen.blit(tint, (x, y))
+            self._draw_code_line(screen, area, line, y, font)
             screen.set_clip(old_clip)
         screen.set_clip(area.clip(old_clip))
         self._draw_cursor(screen, area, self.insert_pos)
@@ -7586,7 +8412,7 @@ class LabelFrame(Frame):
         relief = self.cget("relief") or "flat"
         if relief != "flat":
             # A 3D border, drawn on its own layer so the title gap can be cut out
-            edge = pg.Surface(box.size, pg.SRCALPHA)
+            edge = _layer(box.size)
             _bevel(edge, edge.get_rect(), self._edge_colour(), relief, border or 3)
             if self.text:
                 edge.fill((0, 0, 0, 0), (gap_left - box.x, 0, gap_right - gap_left, border or 3))
@@ -9377,6 +10203,16 @@ class ZoomCamera:
         # Draw the visible part of the world, then scale it to fill the screen
         self.render.fill((0, 0, 0, 0))
         world.draw(self.render)
+        if isinstance(screen, _GameScreen) and _Canvas.active:
+            # Sharp drawing: make it the real screen size in one go
+            # (instead of game size first and then bigger again)
+            size = _Canvas.canvas.get_size()
+            if self.smooth:
+                zoomed = pg.transform.smoothscale(self.render, size)
+            else:
+                zoomed = pg.transform.scale(self.render, size)
+            _Canvas.canvas.blit(zoomed, (0, 0))
+            return
         if self.smooth:
             zoomed = pg.transform.smoothscale(self.render, (self.screen_w, self.screen_h))
         else:
@@ -9524,6 +10360,7 @@ class Animator:
             if self.scale != 1:
                 w, h = img.get_size()
                 img = pg.transform.scale(img, (int(w * self.scale), int(h * self.scale)))
+            _static_pictures.add(img)
             self.frames.append(img)
 
         self.sheet_cols = None   # no sprite sheet: frames are numbered 0, 1, 2...
@@ -9542,6 +10379,7 @@ class Animator:
                     frame = pg.transform.scale(
                         frame, (int(tile_width * self.scale), int(tile_height * self.scale))
                     )
+                _static_pictures.add(frame)
                 self.frames.append(frame)
 
         self.sheet_cols = cols
@@ -9940,6 +10778,7 @@ class TiledMap:
 
                 for x, y, surf in layer.tiles():
                     gid = layer.data[y][x]
+                    _static_pictures.add(surf)
 
                     # IMPORTANT: use pytmx API, never self.tmx.tiles
                     tile_props = self.tmx.get_tile_properties_by_gid(gid) or {}
@@ -14277,7 +15116,7 @@ class HeartsBar(Widget):
         border_color = self.cget("border_color")
         key = (color, w, h, border, border_color)
         if key not in self._shapes:
-            surface = pg.Surface((w, h), pg.SRCALPHA)
+            surface = _layer((w, h))
             if border and border_color is not None:
                 _draw_heart_shape(surface, border_color, pg.Rect(0, 0, w, h))
                 inner = pg.Rect(0, 0, w, h).inflate(-2 * border, -2 * border)
@@ -14869,7 +15708,7 @@ class Particles:
             cls._cache.clear()
         size = max(1, size)
         if isinstance(shape, str) and shape in ("circle", "square"):
-            picture = pg.Surface((size, size), pg.SRCALPHA)
+            picture = _layer((size, size))
             fill = tuple(int(c * alpha / 255) for c in colour) + (255,) if glow \
                 else tuple(colour) + (alpha,)
             if shape == "circle":
@@ -15037,7 +15876,7 @@ class FloatingText:
         # The outline is the same text in the outline colour, drawn 1 pixel
         # out in each direction, with the real text on top.
         edge = font.render(self.text, True, pg.Color(self.outline_color))
-        image = pg.Surface((words.get_width() + 2, words.get_height() + 2), pg.SRCALPHA)
+        image = _layer((words.get_width() + 2, words.get_height() + 2))
         for dx, dy in ((0, 1), (2, 1), (1, 0), (1, 2)):
             image.blit(edge, (dx, dy))
         image.blit(words, (1, 1))
@@ -15993,7 +16832,7 @@ class Chain:
                     picture.set_alpha(alpha)
                 screen.blit(picture, picture.get_rect(center=centre))
             else:
-                picture = pg.Surface((w, h), pg.SRCALPHA)
+                picture = _layer((w, h))
                 pg.draw.ellipse(picture, tuple(self.color[:3]) + (alpha,), picture.get_rect())
                 if self.rotate and w != h:
                     picture = pg.transform.rotate(picture, round(seg.angle / 10) * 10)

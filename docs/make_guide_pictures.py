@@ -19,6 +19,9 @@ import pygame as pg
 pg.init()
 pg.display.set_mode((1000, 800))
 import PygameTkinterGUITools as g
+# The dummy screen is small (1024 x 768): without this, 1280 x 720 starters
+# would be shown smaller to fit it. "pixel" keeps every game its own size.
+g.Fullscreen.style = "pixel"
 
 ASSETS = os.path.join(HERE, "..", "examples", "assets")
 OUT = os.path.join(HERE, "pictures")
@@ -1638,6 +1641,74 @@ def _(s):
     picker = g.askcolor("Choose a colour", initialcolor="#ee7933", x=280, y=190, dim=False)
     picker.draw(s)
 
+
+# ======================================================================
+# Fullscreen: plain pygame (stretched, blurry) vs the library (sharp, bars)
+# ======================================================================
+@shot("fullscreen", 900, 400, bg=(255, 255, 255))
+def _(s):
+    # A tiny "game" (4:3, like 800 x 600) drawn k times bigger
+    def make_game(k):
+        game = pg.Surface((round(200 * k), round(150 * k)))
+        game.fill(GAME_BG)
+        pg.draw.rect(game, (90, 90, 160), game.get_rect(), max(1, round(2 * k)))
+        g.Label(round(100 * k), round(30 * k), "My game", font_size=round(26 * k),
+                center=True).draw(game)
+        g.Button(round(50 * k), round(60 * k), round(100 * k), round(34 * k), "Play",
+                 font_size=round(20 * k)).draw(game)
+        pg.draw.circle(game, (240, 200, 40), (round(100 * k), round(122 * k)), round(14 * k))
+        return game
+
+    monitor = (400, 225)                       # a 16:9 monitor
+
+    def draw_monitor(x, picture, title, notes, good):
+        screen_rect = pg.Rect(x, 60, *monitor)
+        pg.draw.rect(s, (40, 40, 40), screen_rect.inflate(16, 16), border_radius=8)
+        pg.draw.rect(s, (0, 0, 0), screen_rect)
+        s.blit(picture, picture.get_rect(center=screen_rect.center))
+        pg.draw.rect(s, (40, 40, 40), (screen_rect.centerx - 30, screen_rect.bottom + 8, 60, 14))
+        colour = (30, 130, 50) if good else (190, 40, 40)
+        text(s, title, screen_rect.centerx, 26, 22, colour, center=True, bold=True)
+        for i, line in enumerate(notes):
+            text(s, line, x, 318 + i * 24, 18, (40, 40, 40))
+
+    # Plain pygame: the monitor changes to the game's size, then gets
+    # stretched back to fill the screen - wrong shape and blurry
+    small = pg.transform.smoothscale(make_game(0.5), (100, 75))
+    stretched = pg.transform.smoothscale(small, monitor)
+    draw_monitor(30, stretched, "Plain pygame FULLSCREEN",
+                 ["Stretched to the wrong shape", "Blurry",
+                  "Other windows get squashed"], good=False)
+    # With the library: same shape, black bars, drawn at the real resolution
+    draw_monitor(470, make_game(1.5), "With PygameTkinterGUITools",
+                 ["Same shape (black bars at the sides)", "Sharp text and smooth shapes",
+                  "Other windows left alone"], good=True)
+
+
+# Sharp drawing: the same game made 3x bigger two ways (close-up)
+@shot("sharp_drawing", 900, 360, bg=(255, 255, 255))
+def _(s):
+    def make_game(k):
+        game = pg.Surface((round(130 * k), round(70 * k)))
+        game.fill(GAME_BG)
+        g.Label(round(8 * k), round(8 * k), "Score: 10", font_size=round(22 * k)).draw(game)
+        pg.draw.circle(game, (240, 200, 40), (round(100 * k), round(42 * k)), round(18 * k))
+        pg.draw.line(game, (120, 200, 255), (round(8 * k), round(60 * k)),
+                     (round(70 * k), round(36 * k)), max(1, round(2 * k)))
+        return game
+
+    blocky = pg.transform.scale(make_game(1), (390, 210))
+    sharp = make_game(3)
+    for x, picture, title, note, colour in (
+            (40, blocky, 'Fullscreen.style = "pixel"', "Made bigger in blocks (retro look, v1.3)",
+             (120, 120, 120)),
+            (470, sharp, "Sharp drawing (v2.0, the normal look)",
+             "Drawn at the screen's real resolution", (30, 130, 50))):
+        text(s, title, x + 195, 22, 22, colour, center=True, bold=True)
+        s.blit(picture, (x, 55))
+        pg.draw.rect(s, (40, 40, 40), (x, 55, 390, 210), 2)
+        text(s, note, x + 195, 290, 18, (40, 40, 40), center=True)
+    text(s, "Same game, same code - shown 3 times bigger", 450, 325, 18, (90, 90, 90), center=True)
 
 print()
 print(f"Made {len(made)} pictures in {OUT}")

@@ -15,7 +15,7 @@ from PygameTkinterGUITools import (Music, Audio, SoundEffect, init_audio, Button
                                    Checkbutton, Label, IntVar, BooleanVar)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
 MENU_MUSIC = os.path.join(SOUNDS, "music_menu.wav")

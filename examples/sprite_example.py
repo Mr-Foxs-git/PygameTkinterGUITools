@@ -18,7 +18,7 @@ from PygameTkinterGUITools import SpriteObject, Animator, Label
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SPEED = 300                      # pixels per second
 NUMBER_OF_COINS = 5

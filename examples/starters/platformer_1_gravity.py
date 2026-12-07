@@ -25,7 +25,7 @@ from PygameTkinterGUITools import SpriteObject, PlatformerBody, KeyboardInput
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 
@@ -38,12 +38,12 @@ def init_pygame():
     clock = pg.time.Clock()
 
     # >>> Create objects here (after pg.init and set_mode)
-    player = SpriteObject(100, 300, 32, 48, bg=(60, 120, 255))
+    player = SpriteObject(100, 420, 32, 48, bg=(60, 120, 255))
 
     # Floors and platforms: plain boxes the player can stand on
-    solids = [SpriteObject(0, 560, 800, 40, bg=(90, 160, 70)),       # the ground
-              SpriteObject(250, 440, 160, 20, bg=(150, 110, 70)),
-              SpriteObject(480, 330, 160, 20, bg=(150, 110, 70))]
+    solids = [SpriteObject(0, HEIGHT - 40, WIDTH, 40, bg=(90, 160, 70)),       # the ground
+              SpriteObject(250, 560, 160, 20, bg=(150, 110, 70)),
+              SpriteObject(480, 450, 160, 20, bg=(150, 110, 70))]
 
     body = PlatformerBody(player, solids=solids, move_speed=250,
                           gravity=1800, jump_speed=700)

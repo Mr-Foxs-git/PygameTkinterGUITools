@@ -24,10 +24,10 @@ from PygameTkinterGUITools import Grid, Chain, KeyboardInput, Label, load_image
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 CELL = 40                     # pixels per cell
-COLS, ROWS = 20, 15            # 20 x 15 cells of 40 = 800 x 600
+COLS, ROWS = 32, 18            # 32 x 18 cells of 40 = 1280 x 720
 
 
 def new_game():

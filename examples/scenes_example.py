@@ -20,7 +20,7 @@ from PygameTkinterGUITools import (Scenes, Scene, Root, Label, Button, TextBox, 
                                    after, after_repeat, Countdown, HighScores, Debug)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 

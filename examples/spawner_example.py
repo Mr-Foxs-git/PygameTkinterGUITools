@@ -26,10 +26,10 @@ from PygameTkinterGUITools import (Spawner, Waves, SpriteObject, Animator, Chase
                                    SoundEffect, init_audio, Debug)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-ARENA = pg.Rect(60, 80, 680, 460)                  # where coins can appear
+ARENA = pg.Rect(60, 80, WIDTH - 120, HEIGHT - 160)                  # where coins can appear
 CORNERS = [(20, 60), (WIDTH - 52, 60), (20, HEIGHT - 52), (WIDTH - 52, HEIGHT - 52)]
 
 

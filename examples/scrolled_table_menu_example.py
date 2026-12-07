@@ -24,7 +24,7 @@ from PygameTkinterGUITools import (Root, Menu, Table, ScrolledFrame, Label, Butt
                                    MouseInput, BooleanVar, StringVar, Style)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 900, 620
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 ITEMS = [["Wooden sword", "weapon", 3, 10], ["Iron sword", "weapon", 7, 45],
          ["Oak shield", "shield", 0, 30], ["Red potion", "potion", 0, 15],

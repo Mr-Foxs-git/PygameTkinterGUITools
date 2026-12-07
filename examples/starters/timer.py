@@ -23,7 +23,7 @@ from PygameTkinterGUITools import Label, Countdown, KeyboardInput, after, update
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 
@@ -44,8 +44,8 @@ def init_pygame():
     clock = pg.time.Clock()
 
     # >>> Create objects here (after pg.init and set_mode)
-    message = Label(400, 220, "Get ready...", font_size=56, center=True)
-    time_label = Label(400, 330, "", font_size=48, center=True)
+    message = Label(WIDTH // 2, 260, "Get ready...", font_size=56, center=True)
+    time_label = Label(WIDTH // 2, 370, "", font_size=48, center=True)
     after(3000, say_go)                                  # run say_go in 3 seconds
     level_timer = Countdown(30000, on_finish=time_up)    # 30 seconds, then time_up
 

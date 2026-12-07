@@ -18,7 +18,7 @@ from PygameTkinterGUITools import *
 from PygameTkinterGUITools import Button, Label
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 BACKGROUNDS = [(30, 30, 30), (30, 60, 90), (80, 40, 60)]
 

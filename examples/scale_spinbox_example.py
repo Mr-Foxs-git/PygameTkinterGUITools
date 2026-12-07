@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import Scale, Spinbox, Label, IntVar, StringVar
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 COLOURS = {"Red": (230, 70, 70), "Green": (70, 200, 100), "Blue": (80, 140, 255)}
 

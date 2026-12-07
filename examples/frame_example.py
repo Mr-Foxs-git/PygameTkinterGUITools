@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import Frame, Label, Button
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 
@@ -39,7 +39,7 @@ def init_pygame():
     clock = pg.time.Clock()
 
     # >>> Create objects here (after pg.init)
-    menu = Frame(250, 120, 300, 300, bg=(50, 50, 80), border_color=(200, 200, 255))
+    menu = Frame(WIDTH // 2 - 150, 120, 300, 300, bg=(50, 50, 80), border_color=(200, 200, 255))
 
     # These positions are measured from the inside corner of the frame
     menu.add(Label(140, 20, "Main Menu", font_size=40, center=True),

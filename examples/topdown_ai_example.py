@@ -33,7 +33,7 @@ from PygameTkinterGUITools import (TiledMap, World, Camera, SpriteObject, Animat
                                    KeyboardInput, Label)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 960, 640     # the size of level1.tmx (30 x 20 tiles of 32 pixels)
 FPS = 60
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 

@@ -19,7 +19,7 @@ from PygameTkinterGUITools import SpriteObject, Camera, Label
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 WORLD_WIDTH, WORLD_HEIGHT = 2400, 1800     # the world is 3 x 3 screens
 FPS = 60
 SPEED = 400

@@ -18,7 +18,7 @@ from PygameTkinterGUITools import (Message, Label, Scale, IntVar, MessageBox,
                                    SoundEffect, init_audio)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
 STORY = [
@@ -77,9 +77,9 @@ def init_pygame():
     click = SoundEffect(os.path.join(SOUNDS, "click.wav"), volume=0.3, cooldown=60)
 
     title = Label(WIDTH // 2, 50, "Typewriter example", font_size=48, center=True)
-    speed_scale = Scale(250, 120, from_=5, to=80, length=300, variable=speed,
+    speed_scale = Scale(WIDTH // 2 - 150, 120, from_=5, to=80, length=300, variable=speed,
                         label="Letters per second", command=change_speed)
-    dialogue = Message(60, 400, STORY[0], width=680, bg=(250, 250, 250),
+    dialogue = Message(WIDTH // 2 - 340, 400, STORY[0], width=680, bg=(250, 250, 250),
                        fg=(30, 30, 30), padding=20, font_size=32,
                        type_speed=speed.get(), type_sound=click, on_done=line_finished)
     arrow = Label(0, 0, "SPACE >", fg=(200, 40, 40), font_size=22, visible=False)

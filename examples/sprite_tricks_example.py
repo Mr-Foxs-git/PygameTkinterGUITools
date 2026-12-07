@@ -26,7 +26,7 @@ from PygameTkinterGUITools import SpriteObject, Animator, Label, KeyboardInput
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 PLAYER_SPEED = 220           # pixels per second
 SLIME_SPEED = 25             # very slow: less than 1 pixel a frame!

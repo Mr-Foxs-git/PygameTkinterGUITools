@@ -22,7 +22,7 @@ from PygameTkinterGUITools import SoundEffect, KeyboardInput, Label, init_audio
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 

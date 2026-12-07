@@ -15,7 +15,7 @@ from PygameTkinterGUITools import (Checkbutton, Radiobutton, Label, BooleanVar,
                                    StringVar)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 

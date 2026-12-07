@@ -25,7 +25,7 @@ from PygameTkinterGUITools import (Label, Progressbar, Health, SpriteObject, Cam
                                    Frame, Button, KeyboardInput, Style)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 WORLD_WIDTH = 1600            # the world is wider than the window, so the camera scrolls
 
@@ -60,7 +60,7 @@ def init_pygame():
     style = Style()
 
     camera = Camera(WORLD_WIDTH, HEIGHT, (WIDTH, HEIGHT))
-    player = SpriteObject(380, 300, 36, 36, bg=(70, 160, 230))
+    player = SpriteObject(WIDTH // 2 - 18, HEIGHT // 2, 36, 36, bg=(70, 160, 230))
     camera.follow(player)
     enemies = []
     for x in (250, 650, 1000, 1350):
@@ -72,14 +72,14 @@ def init_pygame():
                              low_color=(230, 50, 50), low_at=0.3, animate=True)
     player.health = Health(100, bar=health_bar)
 
-    score_label = Label(780, 20, "Score: 0", font_size=36, outline=2)
-    help_label = Label(400, 520, "Arrows move   Space hits   H hurts you   J heals\n"
+    score_label = Label(WIDTH - 170, 20, "Score: 0", font_size=36, outline=2)
+    help_label = Label(WIDTH // 2, HEIGHT - 80, "Arrows move   Space hits   H hurts you   J heals\n"
                                  "Escape = pause   T = high contrast",
                        font_size=24, shadow=True, justify="center", center=True)
     title = Label(-400, 90, "Level 1", font_size=64, outline=3, fg=(255, 220, 0))
-    title.slide_to(300, 90, ms=900)          # glides in from the left
+    title.slide_to(WIDTH // 2 - 100, 90, ms=900)          # glides in from the left
 
-    pause_menu = Frame(250, 170, 300, 220, visible=False)
+    pause_menu = Frame(WIDTH // 2 - 150, HEIGHT // 2 - 110, 300, 220, visible=False)
     Label(pause_menu, text="Paused", font_size=40).grid(row=0, column=0, pady=10)
     Button(pause_menu, text="Resume", command=resume).grid(row=1, column=0, pady=5)
     Button(pause_menu, text="Theme", command=switch_theme).grid(row=2, column=0, pady=5)

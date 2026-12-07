@@ -22,7 +22,7 @@ from PygameTkinterGUITools import (SpriteObject, TopDownBody, Health, Progressba
                                    update_timers, cancel_all_timers, HighScores, Debug)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 ARENA = pg.Rect(20, 60, WIDTH - 40, HEIGHT - 80)
 

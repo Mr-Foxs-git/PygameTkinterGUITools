@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import Button, Label
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720      # widescreen (16:9) - fills a laptop screen in fullscreen
 FPS = 60
 
 

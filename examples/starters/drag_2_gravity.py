@@ -24,7 +24,7 @@ from PygameTkinterGUITools import SpriteObject, DragObject, DragGroup, Label, Pl
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SHELF = ["item_sword.png", "item_potion.png", "item_gem.png", "item_key.png"]
 GRAVITY = 1500                   # NEW: pixels per second, per second

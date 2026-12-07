@@ -37,7 +37,7 @@ import sys
 import pygame as pg
 from PygameTkinterGUITools import Button, Label
 
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 
@@ -149,6 +149,7 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | Change how everything looks (themes, images) | [`style_example.py`](examples/style_example.py) |
 | Use a font file that comes with my game, bold / italic / underlined text | [`font_example.py`](examples/font_example.py) |
 | A pause menu with tabs, used with the keyboard | [`settings_menu_example.py`](examples/settings_menu_example.py) |
+| Fullscreen that stays sharp and doesn't stretch (F11 on / off), smooth text and shapes | [`fullscreen_example.py`](examples/fullscreen_example.py) |
 | Change the mouse pointer (crosshair, hand over buttons, your own picture) | [`cursor_example.py`](examples/cursor_example.py) |
 | Sounds on key presses (pressed vs held keys) | [`keyboard_sound_example.py`](examples/keyboard_sound_example.py) |
 | Background music and volume controls | [`music_example.py`](examples/music_example.py) |
@@ -284,6 +285,7 @@ and move, hide and update with it.
 | `Tile` / `AnimatedTile` | Map tiles (static or animated) |
 | `World` | Puts a map, camera and sprites together. `y_sort=True` draws whatever is lower on the screen in front |
 | `JoystickManager` | Reads any game controller (see below) |
+| `Fullscreen` | Works on its own: `pg.FULLSCREEN` and `pg.display.toggle_fullscreen()` don't stretch or resize other windows, and text and shapes are drawn sharp at the screen's real resolution. `Fullscreen.handle_event(event)` adds F11, `Fullscreen.style = "pixel"` gives the retro blocky look |
 | `AppWindow` | Windows only: makes the window see-through, keeps it on top, lets you drag it |
 | `GlobalKeys` | Windows only: hotkeys that work while another program is in front |
 
@@ -427,7 +429,7 @@ editor.config(font_size=28)     # zoom
 | Ctrl+/ | Comment or uncomment the selected lines |
 | Ctrl+F, Ctrl+H | Find, Find and Replace (Enter / F3 = next, Shift+Enter = previous, Tab = other box, Escape = close) |
 
-Next to the cursor, a bracket and its partner are outlined. A bracket with
+Next to the cursor, a bracket and its partner get a soft tint behind them. A bracket with
 no partner is shaded red (except on the line you are typing), which catches
 a very common `SyntaxError`. Brackets in strings and comments are ignored.
 
@@ -1037,6 +1039,36 @@ if keys.is_pressed("right"):            # EVERY frame while held -> movement
 `MouseInput` works the same way with `"left"`, `"middle"` and `"right"`,
 plus `mouse.pos`, `mouse.moved` and `mouse.wheel`.
 
+### Fullscreen and sharp drawing
+```python
+screen = pg.display.set_mode((WIDTH, HEIGHT), pg.FULLSCREEN)   # start fullscreen
+Fullscreen.handle_event(event)    # in handle_inputs(): F11 = fullscreen on / off
+Fullscreen.toggle()               # e.g. command=Fullscreen.toggle on a Button
+```
+- Nothing to switch on: importing the library fixes pygame's own fullscreen
+  (`pg.FULLSCREEN` and `pg.display.toggle_fullscreen()`). Your `screen` stays
+  `WIDTH` x `HEIGHT`, you use game positions like always, and mouse clicks
+  still land on the right widgets.
+- Plain pygame fullscreen changes the monitor's resolution, which stretches
+  and blurs the game and squashes the other open windows. The library keeps
+  the monitor as it is and shows the game as big as fits without stretching
+  (black bars at the sides if needed).
+- **Sharp drawing (v2.0):** when the game is shown bigger (fullscreen, or a
+  laptop set to 125% / 150%), text and shapes are drawn at the screen's REAL
+  resolution, so they stay smooth instead of blocky. Pictures (pixel art) are
+  made bigger in crisp blocks. A window too big for the screen (e.g.
+  1280 x 720 on a 1366 x 768 laptop) is shown a little smaller instead of
+  hanging off the screen.
+- Choose the look **before** `set_mode()`:
+  `Fullscreen.style = "pixel"` makes the whole game bigger in blocks (the
+  retro look, as in v1.3); `Fullscreen.pictures = "smooth"` makes photos and
+  painted art bigger smoothly.
+- Text you make yourself with `pg.font` is made bigger like a picture: use
+  `get_font()` or a `Label` for sharp text.
+- `Fullscreen.is_on()`, `Fullscreen.set(True / False)`, `Fullscreen.scale()`
+  (how many times bigger), `Fullscreen.key = pg.K_F11`.
+  `Fullscreen.fix = False` goes back to plain pygame (not advised).
+
 ### Overlay windows (AppWindow and GlobalKeys - Windows only)
 ```python
 screen = pg.display.set_mode((900, 260), pg.NOFRAME)    # no title bar
@@ -1290,6 +1322,8 @@ often trip students up. Everything here is deliberate.
 | Hotkeys while another program is in front | not possible (`bind` only works when your window is in front) | `GlobalKeys()`, with the same methods as `KeyboardInput` (Windows only) | an overlay can be controlled from any program |
 | Text too long for its space | only `wraplength` (wrap onto more lines) | `max_width=` with `overflow="shrink"` (smaller font), `"cut"` ("...") or `"wrap"`; `wraplength=` also works | titles of any length fit on one line |
 | Changing a Label's text smoothly | not possible | `Label(..., fade_ms=400)` cross-fades the old and new text | e.g. a "now playing" title that fades to the next song |
+| Fullscreen | `root.attributes("-fullscreen", True)` - an option hidden in a text string (and pygame's own `FULLSCREEN` changes the monitor's resolution) | `pg.FULLSCREEN` just works: the monitor stays as it is, no stretching, sharp pixels; `Fullscreen.toggle()` and F11 with `Fullscreen.handle_event(event)` | other programs' windows aren't resized and the game doesn't go blurry |
+| Window size and scaling | tkinter windows grow with the screen's scaling; pygame games stay a fixed number of pixels, so they look tiny on big screens and blocky when made bigger | Games are 1280 x 720 (the template), shown as big as fits, with text and shapes drawn at the screen's real resolution | one size works on every screen and still looks smooth and professional |
 | Going back to idle after an attack | (pygame) check every frame whether the animation has ended | `play_once("attack", then="idle")`, `on_finish=`, `animator.busy` | less code in `update()` |
 
 **Things tkinter has that this library doesn't (yet):** `Text` with fonts
@@ -1494,7 +1528,7 @@ Everything here is **added** - code written for v1.0 still works the same.
 - New `CodeEditor` widget: line numbers, auto-indent, Tab / Shift+Tab
   indenting, Ctrl+/ comments, undo / redo a word at a time, find and replace
   bar (Ctrl+F / Ctrl+H, also `find()` and `replace_all()`), matching bracket
-  outlines and unmatched brackets in red, syntax colours from Python's own
+  tints and unmatched brackets in red, syntax colours from Python's own
   `tokenize` module (no new packages), `goto_line()`, `mark_line()`,
   `cursor_position()`, `edit_modified()`, `on_change=`. Every theme has
   CodeEditor colours.
@@ -1513,6 +1547,60 @@ Everything here is **added** - code written for v1.0 still works the same.
   `Popup`, `MessageBox`, `ColorChooser` or a `Table` with `resizable_columns`
   stayed on screen for a while). It still shows if a widget has `cursor=` and
   `Cursor.update(tick)` is missing. New checks in `test_cursor.py`.
+- CodeEditor: the bracket next to the cursor and its partner now get a soft
+  tint instead of an outline, which looked like a place where typing would go.
+
+**v1.3 fix: fullscreen** (`__version__` is still "1.3")
+- Fix: fullscreen stretched the game, made it blurry and resized the other
+  open windows, because pygame's `FULLSCREEN` changes the monitor's
+  resolution. Importing the library now adds pygame's `SCALED` flag whenever a
+  game asks `pg.display.set_mode()` for `FULLSCREEN`, so the monitor keeps its
+  resolution, the game keeps its shape (black bars if needed) and pixels stay
+  sharp. `pg.display.toggle_fullscreen()` does the same. On Windows, a game
+  that starts fullscreen is also made "DPI aware", so laptops set to 125% or
+  150% don't blur it.
+- This is the one change to what existing code does, made on purpose as a
+  critical fix. Windows (no `FULLSCREEN`), `(0, 0)` fullscreen and OpenGL
+  games are made exactly as before. `Fullscreen.fix = False` brings back plain
+  pygame fullscreen. If a computer can't do `SCALED`, the game falls back to
+  plain fullscreen instead of crashing.
+- New `Fullscreen` class: `handle_event(event)` (F11), `toggle()`,
+  `set(True / False)`, `is_on()`, `scale()`, `key`, `fix`. With F1 on, a tip
+  is printed when the game is shown an uneven number of times bigger.
+- New example `fullscreen_example.py`, new test `test_fullscreen.py`.
+
+**v2.0 - sharp drawing** (`__version__ = "2.0"`)
+- Text and shapes are drawn at the screen's real resolution whenever the
+  game is shown bigger than `WIDTH` x `HEIGHT` (fullscreen, or Windows set to
+  125% / 150%), so they are smooth instead of blocky. Your code doesn't
+  change: `screen` is still `WIDTH` x `HEIGHT` and positions, `Rect`s and
+  mouse positions are game positions. Library text (`get_font()`, every
+  widget), `pg.draw` shapes (circles get smooth edges), widget shadows, fades,
+  particles and floating text are all sharp. Pictures from files are made
+  bigger in crisp blocks (`Fullscreen.pictures = "smooth"` for photos).
+- Fullscreen no longer uses pygame's `SCALED` (blocky) mode. The old look is
+  still there: `Fullscreen.style = "pixel"`.
+- Windowed games on Windows laptops set to 125% / 150% are now the right
+  size and sharp (before, Windows stretched them and they were blurry). A
+  window too big for the screen is shown smaller so it fits.
+- The template, the README and every example and starter are now
+  1280 x 720 (widescreen), with layouts moved to fit. The Tiled starters and
+  `topdown_ai_example.py` stay the size of their map (960 x 640), and
+  `tiled_3_camera.py` stays 640 x 480 because it must be smaller than the map.
+  The snake starters use a 32 x 18 board; `snake_example.py` a 32 x 17 board
+  with bigger cells.
+- **Risk to student code:** this is the one big change in what existing code
+  does, approved as v2.0. Things that work differently while the game is shown
+  bigger: text a student makes with `pg.font` directly is made bigger like a
+  picture (still fine, just not as sharp - use `get_font()`);
+  `screen.get_at()` reads the real window; `pg.image.save(screen, ...)` saves
+  the full-resolution picture; `pg.surfarray`, `PixelArray` and
+  `screen.subsurface()` don't see the drawing (no example or starter uses
+  them). A game at its normal size in a window looks exactly as before. To go back to v1.3 exactly: `Fullscreen.style = "pixel"`.
+- New checks in `test_fullscreen.py` (sharp drawing, mouse positions, layers,
+  fitting the screen, pixel style). The version check in `test_askcolor.py`
+  now expects "2.0". `fullscreen_example.py` draws a circle to show the
+  smooth edges.
 
 ## Example art
 

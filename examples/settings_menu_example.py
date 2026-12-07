@@ -25,7 +25,7 @@ from PygameTkinterGUITools import (Notebook, LabelFrame, Separator, Label, Butto
 # ---------- Settings ----------
 MUSIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds",
                      "music_menu.wav")
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 SPEEDS = {"Slow": 150, "Normal": 300, "Fast": 500}
 COLOURS = {"Blue": (70, 160, 230), "Red": (230, 70, 70), "Green": (70, 200, 100)}
@@ -61,7 +61,7 @@ def init_pygame():
     sound_on.trace_add("write", lambda: Audio.set_muted(not sound_on.get()))
     Music.play(MUSIC)
 
-    player = pg.Rect(380, 280, 40, 40)
+    player = pg.Rect(WIDTH // 2 - 20, HEIGHT // 2 - 20, 40, 40)
     trail = []
     hint = Label(10, 10, "Arrows = move   ESC = menu")
 

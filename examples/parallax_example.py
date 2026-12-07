@@ -30,7 +30,7 @@ from PygameTkinterGUITools import (SpriteObject, Animator, Camera, Background, L
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 WORLD_WIDTH, WORLD_HEIGHT = 4000, 900
 GROUND_Y = 800                 # top of the ground in the world
 FPS = 60

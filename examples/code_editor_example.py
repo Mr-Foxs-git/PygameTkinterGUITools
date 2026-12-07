@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import CodeEditor, Button, Label, Style
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 900, 650
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 
 STARTING_CODE = """# A guessing game

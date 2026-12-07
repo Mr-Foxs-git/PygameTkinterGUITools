@@ -19,7 +19,7 @@ from PygameTkinterGUITools import (Table, Button, Label, Popup, askyesnocancel,
                                    askokcancel)
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 START_ITEMS = [["Iron sword", 45, 1], ["Bow", 35, 2], ["Oak shield", 30, 1],
                ["Red potion", 15, 5], ["Steel helm", 75, 1]]

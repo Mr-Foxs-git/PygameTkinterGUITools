@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from PygameTkinterGUITools import Button, Label, LabelFrame, Style
 
 # ---------- Settings ----------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1280, 720
 FPS = 60
 BACKGROUND = (70, 80, 95)
 CLASSIC_BACKGROUND = (192, 192, 192)     # the classic theme looks best on grey
