@@ -1710,6 +1710,112 @@ def _(s):
         text(s, note, x + 195, 290, 18, (40, 40, 40), center=True)
     text(s, "Same game, same code - shown 3 times bigger", 450, 325, 18, (90, 90, 90), center=True)
 
+# ======================================================================
+# v2.1: game button looks, Switch, Menubutton and rounded menu bars
+# ======================================================================
+
+def drawn(widget, s, at=None, held=False):
+    """Draw a widget with the pretend mouse at 'at' (and held down if asked)."""
+    mouse_pos[0] = at if at is not None else (-100, -100)
+    widget.pressed = held
+    widget.draw(s)
+    widget.pressed = False
+    mouse_pos[0] = (-100, -100)
+
+
+@shot("button_looks", 860, 490, bg=(44, 48, 60))
+def _(s):
+    white = (255, 255, 255)
+    for i, words in enumerate(("normal", "mouse over", "held down")):
+        text(s, words, 330 + i * 190, 12, 18, (200, 200, 210), center=True)
+    rows = [("Game.Button", 'depth=8', dict(bg=(80, 190, 90), fg=white), "Play"),
+            ("Gradient.Button", 'gradient="auto"', dict(bg=(255, 170, 60), fg=white), "Shop"),
+            ("Neon.Button", 'glow=True', {}, "Start"),
+            ("SciFi.Button", 'corners="cut", detail=True', {}, "DEPLOY"),
+            ("Pixel.Button", 'corners="pixel"', dict(bg=(200, 70, 70), fg=white), "LOAD"),
+            ("Text.Button", 'bg="", marker=True', {}, "New Game")]
+    for row, (style_name, option, colours, words) in enumerate(rows):
+        y = 40 + row * 62
+        text(s, f'"{style_name}"', 15, y + 6, 18, white, bold=True)
+        text(s, option, 15, y + 28, 15, (160, 200, 255))
+        for col in range(3):
+            x = 245 + col * 190
+            b = g.Button(x, y, 170, 46, words, style=style_name, font_size=26, **colours)
+            drawn(b, s, at=(x + 85, y + 23) if col else None, held=(col == 2))
+    y = 40 + 6 * 62
+    text(s, '"Icon.Button"', 15, y + 6, 18, white, bold=True)
+    text(s, 'border_radius="circle"', 15, y + 28, 15, (160, 200, 255))
+    for col, (sign, colour) in enumerate(((">", (150, 90, 220)), ("||", (150, 90, 220)),
+                                          ("X", (220, 70, 70)))):
+        x = 300 + col * 190
+        b = g.Button(x, y - 2, 50, 50, sign, style="Icon.Button", bg=colour, fg=white,
+                     font_size=26)
+        drawn(b, s, at=(x + 25, y + 23) if col else None, held=(col == 2))
+
+
+@shot("switch", 760, 300, bg=(235, 238, 245))
+def _(s):
+    if pg.display.get_surface() is None:      # an earlier picture closed the window
+        pg.display.set_mode((1000, 800))
+    dark_text = (30, 30, 40)
+    pg.draw.rect(s, (30, 33, 45), (380, 0, 380, 300))
+    for col, (fg, dark) in enumerate(((dark_text, False), ((230, 230, 240), True))):
+        x = 20 + col * 380
+        if dark:
+            g.Style().theme_use("dark")
+        text(s, "Dark theme" if dark else "Light theme", x, 12, 20, fg, bold=True)
+        g.Switch(x, 50, "Off", variable=g.BooleanVar(False), fg=fg, font_size=26).draw(s)
+        g.Switch(x + 170, 50, "On", variable=g.BooleanVar(True), fg=fg, font_size=26).draw(s)
+        g.Switch(x, 105, "Sound", variable=g.BooleanVar(True), showtext=True, fg=fg,
+                 font_size=26).draw(s)
+        held = g.Switch(x + 170, 105, "Held", variable=g.BooleanVar(True), fg=fg, font_size=26)
+        drawn(held, s, at=(x + 185, 120), held=True)
+        g.Switch(x, 165, "Dark mode", variable=g.BooleanVar(dark), fg=fg, font_size=30,
+                 on_color=(140, 190, 240), off_color=(70, 80, 160),
+                 image=asset("moon.png"), selected_image=asset("sun.png")).draw(s)
+        hint = "a moon: click to go dark" if not dark else "a sun: click to go light"
+        text(s, "The knob shows the mode you switch TO -", x, 220, 16, fg)
+        text(s, hint, x, 242, 16, fg)
+        g.Style().reset()
+
+
+@shot("menubutton", 860, 230, bg=(44, 48, 60))
+def _(s):
+    # Left: a rounded menu bar, File open
+    bar_area = s.subsurface((0, 0, 430, 230))
+    root = g.Root(bar_area)
+    menubar = g.Menu(root, highlight="pill", arrows=True)
+    file_menu = g.Menu(menubar)
+    file_menu.add_command(label="New game", accelerator="Ctrl+N")
+    file_menu.add_command(label="Save", accelerator="Ctrl+S")
+    file_menu.add_separator()
+    file_menu.add_command(label="Quit")
+    menubar.add_cascade(label="File", menu=file_menu)
+    menubar.add_cascade(label="Settings", menu=g.Menu(menubar))
+    menubar.add_cascade(label="Help", menu=g.Menu(menubar))
+    root.config(menu=menubar)
+    menubar.bar_width = 430
+    menubar._open_bar_item(0)
+    menubar._chain[0]["hover"] = 0
+    root.draw(bar_area)
+    menubar.close()
+    text(s, 'Menu(root, highlight="pill", arrows=True)', 20, 200, 16, (160, 200, 255))
+    # Right: a Menubutton with its menu open
+    level = g.StringVar("Normal")
+    levels = g.Menu(border_radius=8)
+    for name in ("Easy", "Normal", "Hard"):
+        levels.add_radiobutton(label=name, variable=level, value=name)
+    choose = g.Menubutton(480, 40, text="Difficulty", menu=levels, style="Modern.Button",
+                          bg=(60, 160, 110), font_size=28)
+    choose.open(offset=(0, 0))
+    levels._chain[0]["hover"] = 2
+    choose.draw(s)
+    levels.close()
+    g.Menubutton(690, 40, text="Hero", menu=g.Menu(), outline=True, bg=(160, 200, 255),
+                 border_width=2, border_radius=8, font_size=28).draw(s)
+    text(s, "Menubutton(..., menu=levels)", 480, 200, 16, (160, 200, 255))
+
+
 print()
 print(f"Made {len(made)} pictures in {OUT}")
 if failed:

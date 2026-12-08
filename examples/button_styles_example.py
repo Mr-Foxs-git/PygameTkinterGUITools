@@ -17,6 +17,16 @@ Shows:
                          ready-made looks
   Frame / LabelFrame relief="groove"   3D borders on boxes too
 
+Game looks (v2.1):
+  depth=8                a chunky button with a thick edge under it
+  gradient="auto"        a colour fade from top to bottom
+  glow=True              a neon glow when the mouse is over it
+  corners="cut" / "pixel" sci-fi or retro corners (detail=True adds extras)
+  border_radius="circle" round icon buttons
+  bg="", marker=True     text only, with an arrow on hover (menus)
+  style="Game.Button" / "Gradient.Button" / "Neon.Button" / "SciFi.Button" /
+        "Pixel.Button" / "Icon.Button" / "Text.Button"   ready-made looks
+
 Press T to switch to the "classic" theme (grey, Windows 95 style) and back.
 """
 import os
@@ -47,7 +57,7 @@ def clicked(name):
 
 def init_pygame():
     """Set up pygame, the window, the clock and all game objects."""
-    global screen, clock, style, message, help_label, classic, modern, buttons
+    global screen, clock, style, message, help_label, classic, modern, game, buttons
     pg.init()
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     pg.display.set_caption("Button styles example")
@@ -108,7 +118,40 @@ def init_pygame():
         Button(10, 335, 335, 50, "Disabled", style="Modern.Button", state="disabled"),
     )
 
-    buttons = [classic, modern]
+    # ---- Game: v2.1 looks for menus in games ----
+    game = LabelFrame(800, 20, 460, 470, "Game", font_size=28)
+    white = (255, 255, 255)
+    game.add(
+        Button(10, 10, 200, 56, "Play", style="Game.Button", bg=(80, 190, 90), fg=white,
+               command=clicked("Game.Button")),
+        Button(230, 14, 200, 52, "Shop", style="Gradient.Button", bg=(255, 170, 60),
+               fg=white, command=clicked("Gradient.Button")),
+        Button(10, 85, 200, 52, "Start", style="Neon.Button",
+               command=clicked("Neon.Button")),
+        Button(235, 85, 190, 52, "DEPLOY", style="SciFi.Button",
+               command=clicked("SciFi.Button")),
+        Button(10, 160, 200, 52, "LOAD", style="Pixel.Button", bg=(200, 70, 70), fg=white,
+               command=clicked("Pixel.Button")),
+        # Round icon buttons (only clicks inside the circle count)
+        Button(240, 158, 56, 56, ">", style="Icon.Button", bg=(150, 90, 220), fg=white,
+               command=clicked("Play icon")),
+        Button(305, 158, 56, 56, "||", style="Icon.Button", bg=(150, 90, 220), fg=white,
+               command=clicked("Pause icon")),
+        Button(370, 158, 56, 56, "X", style="Icon.Button", bg=(220, 70, 70), fg=white,
+               command=clicked("Close icon")),
+        # Text only, with an arrow when the mouse is over it (game menus)
+        Button(10, 235, 200, 44, "New Game", style="Text.Button",
+               command=clicked("New Game")),
+        Button(10, 280, 200, 44, "Options", style="Text.Button",
+               command=clicked("Options")),
+        # Mix your own: a chunky gradient button
+        Button(230, 235, 200, 60, "Mix your own", depth=6, gradient=(40, 90, 200),
+               bg=(90, 160, 255), fg=white, hover_bg="auto", border_radius=14,
+               font_size=26, command=clicked("depth + gradient")),
+        Button(10, 345, 420, 52, "Disabled", style="Game.Button", state="disabled"),
+    )
+
+    buttons = [classic, modern, game]
     message = Label(20, 505, "Click a button", font_size=30)
     help_label = Label(20, 560, "Hold a button down to see it press in.   "
                        "T = classic theme", font_size=24)

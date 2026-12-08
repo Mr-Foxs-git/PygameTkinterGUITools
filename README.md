@@ -128,7 +128,9 @@ Every example is in [`examples/`](examples/) and uses the same game loop as
 | Make long text fit (shrink, cut with "...", wrap) and fade when it changes | [`label_overflow_example.py`](examples/label_overflow_example.py) |
 | A see-through window on top of other programs, dragged with the mouse, with hotkeys that work in any program (Windows) | [`overlay_window_example.py`](examples/overlay_window_example.py) |
 | Make clickable buttons | [`button_example.py`](examples/button_example.py) |
-| Make buttons look 3D (raised, sunken) or modern (lift, outline, pill), and the grey "classic" theme | [`button_styles_example.py`](examples/button_styles_example.py) |
+| Make buttons look 3D (raised, sunken) or modern (lift, outline, pill), game looks (chunky, gradient, neon, sci-fi, pixel, round icons, text menus), and the grey "classic" theme | [`button_styles_example.py`](examples/button_styles_example.py) |
+| On / off switches for settings (music, sound, dark mode) | [`switch_example.py`](examples/switch_example.py) |
+| A button that opens a menu (e.g. "Difficulty"), and rounded menu bars | [`menubutton_example.py`](examples/menubutton_example.py) |
 | Let the player type (e.g. their name) | [`textbox_example.py`](examples/textbox_example.py) |
 | A console: scrolling output, red errors, typing answers on the question's line (a guessing game) | [`console_example.py`](examples/console_example.py) |
 | A code editor: syntax colours, line numbers, auto-indent, undo, find and replace, matching brackets | [`code_editor_example.py`](examples/code_editor_example.py) |
@@ -216,7 +218,8 @@ and move, hide and update with it.
 |---|---|
 | `Frame` | A box that holds other widgets and draws them together |
 | `Label` | Displays text (it can shrink, cut or wrap long text to fit, and fade when it changes) |
-| `Button` | A clickable button that runs a `command` function: flat, classic 3D (`relief=`) or modern (`lift=`, `outline=`, pill) |
+| `Button` | A clickable button that runs a `command` function: flat, classic 3D (`relief=`), modern (`lift=`, `outline=`, pill) or game looks (`depth=`, `gradient=`, `glow=`, `corners=`, round) |
+| `Menubutton` | A button that opens a `Menu` under it (like tkinter's Menubutton) |
 | `TextBox` | A box the player can type into (like tkinter `Entry`) |
 | `Console` | Scrolling output (errors in red) where the player types answers on the question's line, like the Python console |
 | `CodeEditor` | A multi-line editor for Python code (like tkinter `Text`): syntax colours, line numbers, undo, find and replace |
@@ -226,6 +229,7 @@ and move, hide and update with it.
 | `askcolor()` / `askcolour()`, `ColorChooser` | A colour picker: Red / Green / Blue sliders, a preview and a `#rrggbb` box (like tkinter's `colorchooser`) |
 | `Dialogue` | Conversations: speaker names, portraits, typing text and choices that jump to other parts |
 | `Checkbutton` | A tick box (on / off) |
+| `Switch` | An on / off switch with a sliding knob (works like a Checkbutton) |
 | `Radiobutton` | Choose one option from a group |
 | `Scale` | A slider for choosing a number |
 | `Spinbox` | A number or choice with up / down arrows |
@@ -266,7 +270,7 @@ and move, hide and update with it.
 | `Debug` | F1 turns every debug view on and off |
 | `ScrolledFrame` | A Frame whose contents scroll |
 | `Table` | Rows and columns (like ttk.Treeview): sorting, editable cells, tree view |
-| `Menu` | Menu bars, sub-menus and right-click menus, with working shortcuts |
+| `Menu` | Menu bars, sub-menus and right-click menus, with working shortcuts; rounded or underlined menu bars (`highlight=`) |
 | `ParticleEmitter`, `Particles` | Particle effects, with ready-made presets |
 | `FloatingText` | Damage numbers and "+10" pop-ups - a text particle that `Particles` looks after |
 | `Spawner`, `Waves` | Make enemies, coins... every few seconds at chosen places, with a limit on how many are alive; run them in waves |
@@ -354,6 +358,28 @@ Button(20, 320, 150, 50, "Quit", style="Modern.Button", bg=(220, 60, 60))
 | `border_radius="pill"` | fully round ends |
 | `hover_fg=`, `hover_border_color=` | text / border colour on hover (`hover_border_colour` also works) |
 | `style=` | `"Classic.Button"`, `"Modern.Button"`, `"Outline.Button"`, `"Pill.Button"` |
+
+#### Button looks: games (v2.1)
+```python
+Button(20, 20, 200, 60, "Play", depth=8, bg=(80, 190, 90))        # chunky: pushes down when pressed
+Button(20, 100, 200, 50, "Shop", gradient=(220, 90, 30), bg=(255, 170, 60))   # top to bottom fade
+Button(20, 170, 200, 50, "Start", style="Neon.Button")              # glows on hover
+Button(20, 240, 200, 50, "DEPLOY", style="SciFi.Button")            # cut corners + detail
+Button(20, 310, 200, 50, "LOAD", corners="pixel", border_color=(20, 20, 20), border_width=4)
+Button(20, 380, 56, 56, "X", border_radius="circle")                # round icon button
+Button(20, 450, 200, 44, "New Game", style="Text.Button")           # just text, arrow on hover
+```
+| Option | What it does |
+|---|---|
+| `depth=8` | a thick darker edge under the button; pressing pushes the top down into it |
+| `gradient=(r, g, b)` | fades from `bg` at the top to this colour at the bottom (`"auto"` = a darker `bg`) |
+| `glow=True` | a soft glow in the border colour while the mouse is over it (best on dark backgrounds) |
+| `corners="cut"` / `"pixel"` | angled sci-fi corners / stepped retro corners (used instead of `border_radius`) |
+| `detail=True` | sci-fi extras: a hard shadow plate, corner brackets, a stripe and notches in `accent_color` |
+| `border_radius="circle"` | a round button; only clicks inside the circle count |
+| `marker=True` | a small arrow next to the text on hover (for menus made of text) |
+| `bg=""` | no box at all, just the text |
+| `style=` | `"Game.Button"`, `"Gradient.Button"`, `"Neon.Button"`, `"SciFi.Button"`, `"Pixel.Button"`, `"Icon.Button"`, `"Text.Button"` |
 
 `Frame` and `LabelFrame` take `relief=` too, e.g. `LabelFrame(..., relief="groove")`.
 A button using any of these looks always shows when it is pressed: if nothing
@@ -773,6 +799,16 @@ root.config(menu=menubar)
 
 context = Menu()                       # right-click menu
 context.post(*mouse.pos)               # open it; handle_event first, draw last
+
+# v2.1 looks: a rounded bar (the open item becomes a tab joined to its menu)
+menubar = Menu(root, highlight="pill", arrows=True)   # or highlight="underline"
+heroes = Menu(border_radius=8)         # a menu with round corners
+
+# Menubutton: a button anywhere that opens a menu (any Button look works)
+choose = Menubutton(20, 20, text="Difficulty", menu=levels, style="Modern.Button")
+choose.handle_event(event)             # an open menu takes the click first
+choose.draw(screen)                    # draw it after other widgets (a Frame does this)
+Menubutton(20, 600, text="Hero", menu=heroes, direction="above")   # opens upwards
 ```
 Click a heading to sort. Double-click an editable cell (or Enter) to type;
 Enter saves, Tab moves on, Escape cancels.
@@ -886,6 +922,11 @@ Radiobutton(50, 80, "Hard", variable=difficulty, value="Hard")
 ### More widgets
 ```python
 Checkbutton(50, 50, "Music", variable=music_on)            # BooleanVar
+Switch(50, 50, "Music", variable=music_on)                 # an on / off switch (v2.1)
+Switch(50, 100, "Sound", variable=sound_on, showtext=True) # ON / OFF inside it
+Switch(50, 150, "Dark mode", command=change_theme,         # knob pictures: show the
+       image="moon.png", selected_image="sun.png")         #   mode you switch TO
+switch.update(tick)       # slides the knob (a Frame does it); hold it down to see it press
 Spinbox(50, 100, from_=1, to=4, variable=players)
 Listbox(50, 150, 200, rows=5, items=["Level 1", "Level 2"]) # .get_selected()
 Listbox(50, 300, 200, items=skills, selectmode="multiple")  # .get_all_selected()
@@ -1324,6 +1365,10 @@ often trip students up. Everything here is deliberate.
 | Changing a Label's text smoothly | not possible | `Label(..., fade_ms=400)` cross-fades the old and new text | e.g. a "now playing" title that fades to the next song |
 | Fullscreen | `root.attributes("-fullscreen", True)` - an option hidden in a text string (and pygame's own `FULLSCREEN` changes the monitor's resolution) | `pg.FULLSCREEN` just works: the monitor stays as it is, no stretching, sharp pixels; `Fullscreen.toggle()` and F11 with `Fullscreen.handle_event(event)` | other programs' windows aren't resized and the game doesn't go blurry |
 | Window size and scaling | tkinter windows grow with the screen's scaling; pygame games stay a fixed number of pixels, so they look tiny on big screens and blocky when made bigger | Games are 1280 x 720 (the template), shown as big as fits, with text and shapes drawn at the screen's real resolution | one size works on every screen and still looks smooth and professional |
+| On / off switch | no switch widget; the nearest is `Checkbutton(indicatoron=False)`, a button that stays pushed in | `Switch` - the same options as Checkbutton, with a sliding knob | students know switches from phones; "indicatoron" is a confusing name |
+| Menubutton | two steps: make the Menubutton, then `mb["menu"] = Menu(mb)` | `Menubutton(..., menu=my_menu)` in one line | one less step to forget |
+| Menu bar look | fixed by the operating system; it can't be styled | `highlight="pill"` / `"underline"`, `arrows=True` | game menus can match the game's look |
+| Button shapes | rectangles only (ttk styles can't round corners) | `corners=`, `border_radius="circle"`, `depth=`, `gradient=`, `glow=` | game buttons need more variety than desktop buttons |
 | Going back to idle after an attack | (pygame) check every frame whether the animation has ended | `play_once("attack", then="idle")`, `on_finish=`, `animator.busy` | less code in `update()` |
 
 **Things tkinter has that this library doesn't (yet):** `Text` with fonts
@@ -1601,6 +1646,34 @@ Everything here is **added** - code written for v1.0 still works the same.
   fitting the screen, pixel style). The version check in `test_askcolor.py`
   now expects "2.0". `fullscreen_example.py` draws a circle to show the
   smooth edges.
+
+**v2.1 - switches, menu buttons and game button looks** (`__version__ = "2.1"`)
+- New `Switch`: an on / off switch with a sliding knob. It is a Checkbutton
+  underneath, so `variable=`, `command=`, `get()`, `toggle()` all work the
+  same. Options: `on_color`, `off_color`, `knob_color`, `switch_width`,
+  `switch_height`, `showtext` / `ontext` / `offtext`, and `image` /
+  `selected_image` drawn on the knob. While held it stretches and dims; a quick
+  click shows that for 120 ms before the knob slides (with `update(tick)`).
+- New `Menubutton`: a Button that opens a Menu (`menu=`, `direction=`,
+  `arrow=`). While open it stays pushed in and its menu takes every click first.
+- `Menu` has new options `highlight=` (`"box"` default, `"pill"`,
+  `"underline"`), `arrows=` and `border_radius=`. A menu bar made without them
+  looks exactly as before.
+- `Button` has new options `depth=`, `gradient=`, `glow=`, `corners=`,
+  `detail=`, `accent_color=` (`accent_colour`), `marker=`, plus
+  `border_radius="circle"` and `bg=""` (no box). Ready-made styles:
+  `Game.Button`, `Gradient.Button`, `Neon.Button`, `SciFi.Button`,
+  `Pixel.Button`, `Icon.Button`, `Text.Button`. All are off unless you ask for
+  them, so existing buttons look exactly the same.
+- New examples `switch_example.py` and `menubutton_example.py`; a "Game" panel
+  in `button_styles_example.py`; new pictures `examples/assets/moon.png` and
+  `sun.png`. New checks in `test_switch_menubutton.py`. The version check in
+  `test_askcolor.py` now expects "2.1".
+- **Risk to student code:** low. Nothing old was renamed, removed or changed.
+  The new names `Switch` and `Menubutton` could replace a student's own class
+  of the same name if they use `from PygameTkinterGUITools import *` after
+  making it. A student's own Style called e.g. `"Game.Button"` keeps their
+  settings, because `configure()` wins over the theme.
 
 ## Example art
 

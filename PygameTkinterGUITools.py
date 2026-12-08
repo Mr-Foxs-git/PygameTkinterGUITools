@@ -53,7 +53,7 @@ Options you leave out come from the Style (see the Style class).
 import sys
 import pygame as pg
 
-__version__ = "2.0"      # see "Changes since v1.0" in README.md
+__version__ = "2.1"      # see "Changes since v1.0" in README.md
 
 # Some common colours
 WHITE = (255, 255, 255)
@@ -346,6 +346,16 @@ def _soft_shadow(screen, rect, radius, colour, size, drop):
     screen.blit(layer, (rect.x - size, rect.y - size + drop))
 
 
+def _draw_arrow(screen, colour, centre, up=False, size=5):
+    """A small triangle pointing down (or up) - used on menus (v2.1)."""
+    x, y = centre
+    if up:
+        points = [(x - size, y + size // 2 + 1), (x + size, y + size // 2 + 1), (x, y - size // 2 - 1)]
+    else:
+        points = [(x - size, y - size // 2 - 1), (x + size, y - size // 2 - 1), (x, y + size // 2 + 1)]
+    pg.draw.polygon(screen, colour, points)
+
+
 def draw_text(screen, text, x, y, fg=WHITE, font_size=24, font_name=None,
               center=False, font_style=None):
     """
@@ -467,7 +477,10 @@ THEMES = {
                    "font_size": 30, "border_color": None,
                    "shadow_color": (0, 0, 0, 100),
                    "relief": "flat", "overrelief": None, "lift": False,
-                   "outline": False, "hover_fg": None, "hover_border_color": None},
+                   "outline": False, "hover_fg": None, "hover_border_color": None,
+                   # v2.1 looks (all off unless you ask for them)
+                   "depth": 0, "gradient": None, "glow": False, "corners": None,
+                   "detail": False, "accent_color": (120, 210, 255), "marker": False},
         # Ready-made button looks (copy and change them, or add your own):
         #   Button(..., style="Modern.Button")
         # They only set the look, so the colours still come from the theme.
@@ -479,6 +492,24 @@ THEMES = {
                            "border_width": 2, "border_radius": 10},
         "Pill.Button": {"hover_bg": "auto", "active_bg": "auto", "relief": "flat",
                         "border_width": 0, "border_radius": "pill"},
+        # v2.1 game looks (see the Button docstring)
+        "Game.Button": {"depth": 8, "hover_bg": "auto", "relief": "flat",
+                        "border_width": 0, "border_radius": 12},
+        "Gradient.Button": {"gradient": "auto", "hover_bg": "auto", "relief": "flat",
+                            "border_width": 0, "border_radius": 12},
+        "Neon.Button": {"glow": True, "fg": (0, 230, 255), "bg": (15, 20, 35),
+                        "hover_bg": (25, 35, 60), "hover_fg": WHITE,
+                        "border_color": (0, 230, 255), "border_width": 3,
+                        "relief": "flat", "border_radius": 10},
+        "SciFi.Button": {"corners": "cut", "detail": True, "fg": WHITE, "bg": (70, 90, 125),
+                         "hover_bg": "auto", "border_color": (120, 210, 255),
+                         "border_width": 2, "relief": "flat"},
+        "Pixel.Button": {"corners": "pixel", "hover_bg": "auto", "relief": "flat",
+                         "border_color": (20, 20, 20), "border_width": 4},
+        "Icon.Button": {"border_radius": "circle", "hover_bg": "auto", "active_bg": "auto",
+                        "relief": "flat", "border_width": 0},
+        "Text.Button": {"bg": "", "fg": (200, 200, 210), "hover_fg": (255, 220, 90),
+                        "marker": True, "relief": "flat", "border_width": 0},
         "TextBox": {"fg": BLACK, "bg": (230, 230, 230), "border_color": (100, 100, 100),
                     "label_fg": WHITE, "placeholder_fg": (140, 140, 140)},
         "CodeEditor": {"fg": (30, 30, 30), "bg": (252, 252, 252), "select_bg": (180, 205, 255),
@@ -497,6 +528,8 @@ THEMES = {
                     "border_width": 2, "padding": 6, "font_size": 20},
         "Checkbutton": {"bg": None, "box_bg": WHITE, "check_color": (40, 120, 220)},
         "Radiobutton": {"bg": None, "box_bg": WHITE, "check_color": (40, 120, 220)},
+        "Switch": {"on_color": (60, 190, 100), "off_color": (130, 135, 150),
+                   "knob_color": WHITE},
         "Scale": {"bg": None},
         "Spinbox": {"fg": BLACK, "bg": (230, 230, 230), "border_color": (100, 100, 100),
                     "button_bg": (190, 190, 200)},
@@ -512,7 +545,8 @@ THEMES = {
         "Table": {"fg": BLACK, "bg": (235, 235, 240), "border_color": (100, 100, 100),
                   "heading_bg": (190, 190, 205)},
         "Menu": {"fg": BLACK, "bg": (235, 235, 240), "border_color": (120, 120, 130),
-                 "select_bg": (100, 150, 255), "select_fg": WHITE, "font_size": 22},
+                 "select_bg": (100, 150, 255), "select_fg": WHITE, "font_size": 22,
+                 "highlight": "box", "arrows": False},
         "Notebook": {"bg": (60, 60, 60), "tab_bg": (90, 90, 90), "border_width": 2},
         "Popup": {"fg": BLACK, "bg": (240, 240, 240), "border_color": BLACK,
                   "border_width": 2, "title_font_size": 24, "title_font_name": None,
@@ -546,6 +580,8 @@ THEMES = {
                     "label_fg": (230, 230, 240)},
         "Checkbutton": {"box_bg": (25, 25, 32), "check_color": (110, 140, 255)},
         "Radiobutton": {"box_bg": (25, 25, 32), "check_color": (110, 140, 255)},
+        "Switch": {"on_color": (70, 170, 100), "off_color": (75, 75, 95),
+                   "knob_color": (235, 235, 245)},
         "Spinbox": {"fg": (230, 230, 240), "bg": (25, 25, 32), "button_bg": (60, 70, 110)},
         "Listbox": {"fg": (230, 230, 240), "bg": (25, 25, 32)},
         "Combobox": {"fg": (230, 230, 240), "bg": (25, 25, 32)},
@@ -581,6 +617,8 @@ THEMES = {
                     "label_fg": (255, 255, 255)},
         "Checkbutton": {"box_bg": (0, 0, 0), "check_color": (0, 255, 0)},
         "Radiobutton": {"box_bg": (0, 0, 0), "check_color": (0, 255, 0)},
+        "Switch": {"on_color": (0, 200, 0), "off_color": (60, 60, 60),
+                   "knob_color": WHITE},
         "Spinbox": {"fg": (0, 255, 0), "bg": (0, 0, 0), "button_bg": (255, 60, 160)},
         "Listbox": {"fg": (0, 255, 0), "bg": (0, 0, 0)},
         "Combobox": {"fg": (0, 255, 0), "bg": (0, 0, 0)},
@@ -625,6 +663,8 @@ THEMES = {
                     "label_fg": WHITE, "placeholder_fg": (90, 90, 90)},
         "Checkbutton": {"box_bg": WHITE, "check_color": BLACK},
         "Radiobutton": {"box_bg": WHITE, "check_color": BLACK},
+        "Switch": {"on_color": (255, 220, 0), "off_color": (90, 90, 90),
+                   "knob_color": WHITE},
         "Spinbox": {"fg": BLACK, "bg": WHITE, "border_color": (255, 230, 0),
                     "button_bg": (255, 230, 0)},
         "Listbox": {"fg": BLACK, "bg": WHITE, "border_color": (255, 230, 0)},
@@ -678,6 +718,8 @@ THEMES = {
                     "label_fg": BLACK},
         "Checkbutton": {"box_bg": WHITE, "check_color": BLACK},
         "Radiobutton": {"box_bg": WHITE, "check_color": BLACK},
+        "Switch": {"on_color": (0, 0, 128), "off_color": (128, 128, 128),
+                   "knob_color": (192, 192, 192)},
         "Spinbox": {"fg": BLACK, "bg": WHITE, "button_bg": (192, 192, 192)},
         "Listbox": {"fg": BLACK, "bg": WHITE},
         "Combobox": {"fg": BLACK, "bg": WHITE},
@@ -2552,6 +2594,26 @@ class Button(Widget):
         Ready-made looks: style="Classic.Button", "Modern.Button",
         "Outline.Button" or "Pill.Button".
 
+    Game looks (v2.1 - also optional):
+        depth         - e.g. 8: a thick darker edge under the button (a chunky
+                        game button). Pressing it pushes the top down.
+        gradient      - a second colour: the button fades from bg at the top
+                        to this colour at the bottom. "auto" = a darker bg.
+        glow          - True: a soft glow in the border colour when the mouse
+                        is over it (neon). Looks best on a dark background.
+        corners       - "cut" (angled sci-fi corners) or "pixel" (stepped
+                        retro corners). Used instead of border_radius.
+        detail        - True: sci-fi extras - a hard shadow plate, corner
+                        brackets, a stripe and notches in accent_color
+        accent_color  - colour of the detail extras (accent_colour also works)
+        border_radius="circle" - a round button (for icons like > || X).
+                        Only clicks inside the circle count.
+        marker        - True: a small arrow appears next to the text when the
+                        mouse is over it (for menus made of text)
+        bg=""         - no box at all, just the text (use with marker=True)
+        Ready-made: style="Game.Button", "Gradient.Button", "Neon.Button",
+        "SciFi.Button", "Pixel.Button", "Icon.Button" or "Text.Button".
+
     Example:
         def start_game():
             print("Starting!")
@@ -2561,6 +2623,7 @@ class Button(Widget):
         old = Button(100, 300, 150, 50, "OK", relief="raised", bg=(192, 192, 192))
         new = Button(100, 400, 150, 50, "Play", bg=(220, 60, 60), hover_bg="auto",
                      lift=True, border_radius=12)
+        game = Button(100, 500, 150, 60, "Go", style="Game.Button", bg=(80, 190, 90))
     """
 
     takes_focus = True
@@ -2576,7 +2639,9 @@ class Button(Widget):
                  active_bg=None, active_image=None, sound=None,
                  repeatdelay=0, repeatinterval=0, cursor=None, font_style=None,
                  relief=None, overrelief=None, lift=None, outline=None, hover_fg=None,
-                 hover_border_color=None, hover_border_colour=None):
+                 hover_border_color=None, hover_border_colour=None,
+                 depth=None, gradient=None, glow=None, corners=None, detail=None,
+                 accent_color=None, accent_colour=None, marker=None):
         super().__init__(x, y, width or 0, height or 0, center, visible, style, state)
         self.cursor = cursor
         self._given_size = (width, height)     # None = fit the text
@@ -2609,6 +2674,14 @@ class Button(Widget):
         self.outline = outline
         self.hover_fg = hover_fg
         self.hover_border_color = _pick(hover_border_color, hover_border_colour)
+        # v2.1 game looks (None = use the Style, which turns them all off)
+        self.depth = depth
+        self.gradient = gradient
+        self.glow = glow
+        self.corners = corners
+        self.detail = detail
+        self.accent_color = _pick(accent_color, accent_colour)
+        self.marker = marker
         self.pressed = False         # True while the mouse button is held down on it
         self._held_ms = 0            # how long it has been held (for repeat)
         self._next_repeat = 0
@@ -2621,12 +2694,29 @@ class Button(Widget):
             text_w, text_h = self._font().size(str(self.text) or " ")
             if self.image is not None and not self.text:
                 text_w, text_h = load_image(self.image).get_size()
+            if self.cget("marker"):
+                text_w += 20                 # room for the arrow next to the text
             self.width = given_w if given_w is not None else text_w + 30
             self.height = given_h if given_h is not None else text_h + 16
 
     def is_hovered(self, offset=(0, 0)):
         """True if the mouse is over the button."""
-        return self.active and self.get_rect(offset).collidepoint(pg.mouse.get_pos())
+        return self.active and self._hit(pg.mouse.get_pos(), offset)
+
+    def _hit(self, pos, offset=(0, 0)):
+        """True if pos is on the button (a round button only counts the circle)."""
+        r = self.get_rect(offset)
+        if not r.collidepoint(pos):
+            return False
+        if self.cget("border_radius") == "circle":
+            radius = min(r.width, r.height) / 2
+            dx, dy = pos[0] - r.centerx, pos[1] - r.centery
+            return dx * dx + dy * dy <= radius * radius
+        return True
+
+    def _is_held(self, offset=(0, 0)):
+        """True while the button is drawn pushed in (Menubutton: while its menu is open)."""
+        return self.pressed and self.is_hovered(offset)
 
     def invoke(self):
         """Run the command, as if the button was clicked."""
@@ -2660,7 +2750,15 @@ class Button(Widget):
                 or bool(self.cget("lift")) or bool(self.cget("outline"))
                 or self.cget("border_radius") == "pill" or self.cget("hover_bg") == "auto"
                 or self.cget("hover_fg") is not None
-                or self.cget("hover_border_color") is not None)
+                or self.cget("hover_border_color") is not None
+                or self._game_look())
+
+    def _game_look(self):
+        """True if the button uses a v2.1 game look (depth, gradient, glow...)."""
+        return ((self.cget("depth") or 0) > 0 or self.cget("gradient") is not None
+                or bool(self.cget("glow")) or self.cget("corners") is not None
+                or bool(self.cget("detail")) or bool(self.cget("marker"))
+                or self.cget("border_radius") == "circle" or self.cget("bg") == "")
 
     def _colour_now(self, hovered, held):
         """The button colour right now. "auto" = made from bg."""
@@ -2683,10 +2781,12 @@ class Button(Widget):
         self._refresh()
         r = self.get_rect(offset)
         hovered = self.is_hovered(offset) or self.focused
-        held = self.pressed and self.is_hovered(offset)
+        held = self._is_held(offset)
         radius = self.cget("border_radius") or 0
         if radius == "pill":
             radius = r.height // 2           # fully round ends
+        if radius == "circle":
+            radius = min(r.width, r.height) // 2     # a round button
         relief = self._relief_now(hovered, held)
         border_width = self.cget("border_width") or 0
         if relief != "flat" and border_width <= 0:
@@ -2696,6 +2796,9 @@ class Button(Widget):
 
         # lift=True: a soft shadow, and the button rises while the mouse is over it
         face = r                             # where the button itself is drawn
+        if self.cget("border_radius") == "circle" and self.image is None:
+            face = pg.Rect(0, 0, radius * 2, radius * 2)   # a circle needs a square
+            face.center = r.center
         if self.cget("lift"):
             if held:
                 _soft_shadow(screen, r, radius, self.cget("shadow_color"), 2, 1)
@@ -2711,6 +2814,9 @@ class Button(Widget):
                 picture = self.active_image
             screen.blit(load_image(picture, face.size), face)
             _bevel(screen, face, self.cget("bg"), relief, border_width, radius)
+        elif self._game_look():
+            # v2.1 game looks have their own drawing (v1.0 buttons never get here)
+            face = self._draw_game_look(screen, face, radius, hovered, held, border_width)
         else:
             # Shadow
             if self.shadow:
@@ -2747,19 +2853,208 @@ class Button(Widget):
                              width=border_width, border_radius=radius)
 
         # Text
+        fg = self._text_colour()
+        if self.state != "disabled":
+            if not filled:
+                fg = self._outline_colour()      # ghost button: text in its colour
+            elif hovered and self.cget("hover_fg") is not None:
+                fg = self.cget("hover_fg")
+            if held and self.cget("bg") == "":
+                fg = _darker(fg, 0.2)            # a text-only button shows the press
         if self.text:
-            fg = self._text_colour()
-            if self.state != "disabled":
-                if not filled:
-                    fg = self._outline_colour()      # ghost button: text in its colour
-                elif hovered and self.cget("hover_fg") is not None:
-                    fg = self.cget("hover_fg")
             text_surface = self._font().render(str(self.text), True, fg)
-            centre = face.center
+            centre = (face.centerx + self._text_shift(), face.centery)
             if held and relief == "sunken":
                 centre = (centre[0] + 1, centre[1] + 1)   # the words sink in too
-            screen.blit(text_surface, text_surface.get_rect(center=centre))
+            text_rect = text_surface.get_rect(center=centre)
+            screen.blit(text_surface, text_rect)
+            if self.cget("marker") and (hovered or held):
+                # marker=True: a small arrow next to the words
+                x = text_rect.x - 20 + (3 if held else 0)
+                y = text_rect.centery
+                size = max(5, text_rect.height // 4)
+                pg.draw.polygon(screen, fg, [(x, y - size), (x, y + size),
+                                             (x + size + 3, y)])
+        self._draw_after_text(screen, face, fg)
         self._draw_focus(screen, r)
+
+    def _text_shift(self):
+        """How far right the text sits from the middle (room for a marker arrow)."""
+        return 10 if self.cget("marker") else 0
+
+    def _draw_after_text(self, screen, face, fg):
+        """Extra drawing on top of the button. Menubutton draws its arrow here."""
+        pass
+
+    # ---- v2.1 game looks ----
+    def _cut_size(self, rect):
+        """How big the angled corners of corners="cut" are."""
+        return max(4, min(rect.height // 4, 16))
+
+    def _cut_points(self, rect):
+        """The corners of a corners="cut" button (top-left and bottom-right cut off)."""
+        k = self._cut_size(rect)
+        right, bottom = rect.right - 1, rect.bottom - 1
+        return [(rect.x + k, rect.y), (right, rect.y), (right, bottom - k),
+                (right - k, bottom), (rect.x, bottom), (rect.x, rect.y + k)]
+
+    def _draw_shape(self, screen, colour, rect, radius, width=0):
+        """Draw the button's shape: cut corners, a circle or a rounded box."""
+        if self.cget("corners") == "cut":
+            pg.draw.polygon(screen, colour, self._cut_points(rect), width)
+        elif self.cget("border_radius") == "circle":
+            pg.draw.circle(screen, colour, rect.center, min(rect.width, rect.height) // 2,
+                           width)
+        else:
+            pg.draw.rect(screen, colour, rect, width, border_radius=radius)
+
+    def _row_insets(self, row, rect, radius):
+        """
+        For gradients: how far in from the left and right the shape starts on
+        this row (rounded corners, a circle or cut corners are narrower).
+        """
+        w, h = rect.width, rect.height
+        if self.cget("corners") == "cut":
+            k = self._cut_size(rect)
+            return max(0, k - row), max(0, row - (h - 1 - k))
+        if self.cget("border_radius") == "circle":
+            r = min(w, h) / 2
+            dy = row + 0.5 - h / 2
+            half = (max(0.0, r * r - dy * dy)) ** 0.5
+            inset = round(w / 2 - half)
+            return inset, inset
+        radius = min(radius, h // 2, w // 2)
+        dy = 0
+        if row < radius:
+            dy = radius - row - 0.5
+        elif row >= h - radius:
+            dy = row - (h - radius) + 0.5
+        inset = round(radius - (max(0.0, radius * radius - dy * dy)) ** 0.5) if dy else 0
+        return inset, inset
+
+    def _draw_gradient(self, screen, rect, top, bottom, radius):
+        """Fill the shape with colours fading from top to bottom (one line per row)."""
+        for row in range(rect.height):
+            t = row / max(1, rect.height - 1)
+            colour = tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+            left, right = self._row_insets(row, rect, radius)
+            y = rect.y + row
+            pg.draw.line(screen, colour, (rect.x + left, y), (rect.right - 1 - right, y))
+
+    def _draw_pixel_box(self, screen, face, colour, border_color, border_width, held):
+        """corners="pixel": a chunky box with stepped corners, like an old game."""
+        p = max(2, border_width or 4)        # size of one "pixel" step
+        inner = face
+        if border_color and border_width > 0:
+            pg.draw.rect(screen, border_color, face.inflate(-2 * p, 0))
+            pg.draw.rect(screen, border_color, face.inflate(0, -2 * p))
+            inner = face.inflate(-2 * p, -2 * p)
+        pg.draw.rect(screen, colour, inner.inflate(-2 * p, 0))
+        pg.draw.rect(screen, colour, inner.inflate(0, -2 * p))
+        # A light line along the top and (when not pressed) a dark one along the bottom
+        pg.draw.rect(screen, _lighter(colour, 0.4), (inner.x + p, inner.y, inner.width - 2 * p, p))
+        if not held:
+            pg.draw.rect(screen, _darker(colour, 0.35),
+                         (inner.x + p, inner.bottom - p, inner.width - 2 * p, p))
+
+    def _draw_detail(self, screen, face, colour):
+        """detail=True: sci-fi extras - a stripe, a top line, brackets and notches."""
+        accent = self.cget("accent_color")
+        k = self._cut_size(face) if self.cget("corners") == "cut" else 6
+        # A stripe down the left side and a thin light line along the top
+        pg.draw.rect(screen, accent, (face.x + 6, face.y + k + 2, 4, max(4, face.height - k - 10)))
+        pg.draw.line(screen, _lighter(colour, 0.35), (face.x + k + 4, face.y + 4),
+                     (face.right - 10, face.y + 4))
+        # Brackets just outside the top-left and bottom-right corners
+        o = face.inflate(10, 10)
+        right, bottom = o.right - 1, o.bottom - 1
+        if self.cget("corners") == "cut":
+            k2 = k + 3
+            pg.draw.lines(screen, accent, False, [(o.x, o.y + k2 + 7), (o.x, o.y + k2),
+                                                  (o.x + k2, o.y), (o.x + k2 + 7, o.y)], 2)
+            pg.draw.lines(screen, accent, False, [(right, bottom - k2 - 7), (right, bottom - k2),
+                                                  (right - k2, bottom), (right - k2 - 7, bottom)], 2)
+        else:
+            pg.draw.lines(screen, accent, False, [(o.x, o.y + 12), (o.x, o.y), (o.x + 12, o.y)], 2)
+            pg.draw.lines(screen, accent, False, [(right, bottom - 12), (right, bottom),
+                                                  (right - 12, bottom)], 2)
+        # Three small notches in the bottom-left corner
+        for i in range(3):
+            pg.draw.rect(screen, accent, (face.x + 18 + i * 8, face.bottom - 7, 5, 3))
+
+    def _draw_game_look(self, screen, face, radius, hovered, held, border_width):
+        """
+        Draw the button with the v2.1 game looks (depth, gradient, glow,
+        corners, detail, circle, no box). Returns where the face ended up,
+        so the text can be drawn on it.
+        """
+        if self.cget("bg") == "":
+            return face                      # no box at all, just the text
+        colour = self._colour_now(hovered, held)
+        moves = (self.cget("depth") or 0) > 0 or self.cget("corners") == "pixel" \
+            or self.cget("detail")
+        if held and self.cget("active_bg") is None and not moves:
+            colour = _darker(colour, 0.2)    # nothing moves, so go darker while held
+        border_color = self.cget("border_color")
+        if hovered and self.cget("hover_border_color"):
+            border_color = self.cget("hover_border_color")
+
+        # A hard shadow plate behind (detail=True, or shadow=True)
+        if self.cget("detail") or self.shadow:
+            ox, oy = self.shadow_offset if self.shadow else (6, 6)
+            plate = _layer((face.width + abs(ox), face.height + abs(oy)))
+            self._draw_shape(plate, self.cget("shadow_color"),
+                             pg.Rect(max(0, ox), max(0, oy), face.width, face.height), radius)
+            screen.blit(plate, (face.x + min(0, ox), face.y + min(0, oy)))
+            if held:
+                face = face.move(ox // 2, oy // 2)   # pressed: slides onto its shadow
+
+        # glow=True: a soft glow in the border colour while the mouse is over it
+        if self.cget("glow") and (hovered or held):
+            glow = pg.Color(border_color or self.cget("bg"))
+            glow_radius = radius if self.cget("corners") is None else 4
+            if held:
+                _soft_shadow(screen, face, glow_radius, (glow.r, glow.g, glow.b, 90), 5, 0)
+            else:
+                _soft_shadow(screen, face, glow_radius, (glow.r, glow.g, glow.b, 150), 10, 0)
+
+        # corners="pixel" is drawn its own way
+        if self.cget("corners") == "pixel":
+            if held:
+                face = face.move(0, 2)
+            self._draw_pixel_box(screen, face, colour, border_color, border_width, held)
+            return face
+
+        # depth: a darker edge under the face; pressing pushes the face down into it
+        depth = self.cget("depth") or 0
+        if depth > 0:
+            drop = depth - 2 if held else 0
+            edge = pg.Rect(face.x, face.y + drop, face.width, face.height - drop)
+            self._draw_shape(screen, _darker(colour, 0.35), edge, radius)
+            face = pg.Rect(face.x, face.y + drop, face.width, face.height - depth)
+
+        # The face: one colour or a gradient
+        gradient = self.cget("gradient")
+        if gradient is not None:
+            top = pg.Color(colour)[:3]
+            bottom = _darker(colour, 0.35) if gradient == "auto" else pg.Color(gradient)[:3]
+            if hovered and gradient != "auto" and self.cget("hover_bg") == "auto":
+                bottom = _lighter(bottom, 0.3)
+            if held:
+                top, bottom = bottom, top    # pressed: the light swaps over
+            self._draw_gradient(screen, face, top, bottom, radius)
+        else:
+            self._draw_shape(screen, colour, face, radius)
+
+        # Border
+        if border_color and border_width > 0:
+            if held and self.cget("glow"):
+                border_color = _darker(border_color, 0.25)
+            self._draw_shape(screen, border_color, face, radius, border_width)
+
+        if self.cget("detail"):
+            self._draw_detail(screen, face, colour)
+        return face
 
     def _outline_colour(self):
         """The colour of a ghost (outline=True) button's border and text."""
@@ -2768,7 +3063,8 @@ class Button(Widget):
     def handle_event(self, event, offset=(0, 0)):
         if event.type == pg.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
             self.pressed = False         # let go: not returned as used, others need it too
-        if self.active and _clicked(event, self.get_rect(offset)):
+        if self.active and _clicked(event, self.get_rect(offset)) \
+                and self._hit(event.pos, offset):
             self._last_offset = offset
             self.pressed = True
             self._held_ms = 0
@@ -5295,6 +5591,215 @@ class Radiobutton(Checkbutton):
         if selected:
             pg.draw.circle(screen, self.cget("check_color"), box_rect.center,
                            max(2, radius - 5))
+
+
+# ================================
+# Switch Class (v2.1)
+# ================================
+
+def _blend(colour_a, colour_b, amount):
+    """A colour part way between two colours: amount 0 = a, 1 = b."""
+    a, b = pg.Color(colour_a)[:3], pg.Color(colour_b)[:3]
+    return tuple(round(a[i] + (b[i] - a[i]) * amount) for i in range(3))
+
+
+class Switch(Checkbutton):
+    """
+    An on / off switch with a knob that slides across (like on a phone).
+    It works exactly like a Checkbutton - same variable, command, get(),
+    select(), deselect(), toggle() - it just looks like a switch.
+
+    Parameters (as well as all the Checkbutton ones):
+        x, y          - position
+        text          - words next to the switch
+        variable      - a BooleanVar (or IntVar / StringVar) holding the value
+        onvalue, offvalue - values when on / off (default True / False)
+        command       - function to run when it is switched
+        on_color      - track colour when on (on_colour also works)
+        off_color     - track colour when off
+        knob_color    - colour of the round knob
+        switch_width, switch_height - size of the track (default: fits the text)
+        showtext      - True writes ON / OFF inside the track
+        ontext, offtext - the words showtext uses (default "ON" and "OFF")
+        image, selected_image - pictures drawn ON THE KNOB while off / on
+
+    The knob slides across in about 150 ms if you call switch.update(tick)
+    (a Frame does that for you). Without update(tick) it jumps straight across.
+    While the mouse is held down on it, the knob stretches and the colours
+    dim, so it feels pressed.
+
+    Example:
+        music_on = BooleanVar(True)
+        music = Switch(50, 50, "Music", variable=music_on)
+        if music_on.get(): ...
+
+        # A dark mode switch: the knob shows the mode you will switch TO
+        dark = Switch(50, 100, "Dark mode", command=change_theme,
+                      on_color=(140, 190, 240), off_color=(70, 80, 160),
+                      image="moon.png", selected_image="sun.png")
+    """
+
+    SLIDE_MS = 150          # how long the knob takes to slide across
+    PRESS_MS = 120          # a quick click still shows the press for this long
+
+    def __init__(self, x, y=0, text="", variable=None, onvalue=True, offvalue=False,
+                 command=None, fg=None, bg=None,
+                 on_color=None, on_colour=None, off_color=None, off_colour=None,
+                 knob_color=None, knob_colour=None, image=None, selected_image=None,
+                 switch_width=None, switch_height=None, showtext=False,
+                 ontext="ON", offtext="OFF", font_name=None, font_size=None,
+                 center=False, visible=True, state="normal", style=None, cursor=None,
+                 font_style=None):
+        self.on_color = _pick(on_color, on_colour)
+        self.off_color = _pick(off_color, off_colour)
+        self.knob_color = _pick(knob_color, knob_colour)
+        self.switch_width = switch_width
+        self.switch_height = switch_height
+        self.showtext = showtext
+        self.ontext = ontext
+        self.offtext = offtext
+        super().__init__(x, y, text, variable=variable, onvalue=onvalue,
+                         offvalue=offvalue, command=command, fg=fg, bg=bg,
+                         image=image, selected_image=selected_image,
+                         font_name=font_name, font_size=font_size, center=center,
+                         visible=visible, state=state, style=style, cursor=cursor,
+                         font_style=font_style)
+        self.pressed = False         # True while the mouse button is held down on it
+        self._press_left = 0         # ms the press still shows after a quick click
+        self._knob = 1.0 if self.is_selected() else 0.0   # 0 = left (off), 1 = right (on)
+        self._last_update = None     # when update() last ran (None = never)
+
+    # ---- size ----
+    def _track_size(self):
+        """The size of the track (the rounded part the knob slides along)."""
+        height = self._track_size_height()
+        width = self.switch_width or round(height * 1.9)
+        if self.showtext and not self.switch_width:
+            font = self._small_font()
+            words = max(font.size(self.ontext)[0], font.size(self.offtext)[0])
+            width = max(width, words + height + 14)
+        return width, height
+
+    def _small_font(self):
+        """The font for the ON / OFF words inside the track."""
+        return get_font(self.cget("font_name"), max(10, self._track_size_height() // 2),
+                        "bold")
+
+    def _track_size_height(self):
+        return self.switch_height or self._font().get_height() + 10
+
+    def _refresh(self):
+        track_w, track_h = self._track_size()
+        text_w, text_h = self._font().size(str(self.text)) if self.text else (0, 0)
+        gap = 10 if self.text else 0
+        self.width = track_w + gap + text_w
+        self.height = max(track_h, text_h)
+
+    # ---- clicking ----
+    def invoke(self):
+        """Switch it from code (or by a click, or a FocusGroup key)."""
+        if self.state == "disabled":
+            return
+        self._press_left = self.PRESS_MS
+        super().invoke()
+
+    def handle_event(self, event, offset=(0, 0)):
+        if event.type == pg.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
+            self.pressed = False         # let go: not used, others need it too
+        if self.active and _clicked(event, self.get_rect(offset)):
+            self.pressed = True
+            self.invoke()
+            return True
+        return False
+
+    def update(self, tick):
+        """Slides the knob across (after the press has shown)."""
+        self._last_update = pg.time.get_ticks()
+        if not self.active:
+            self.pressed = False
+        if self._press_left > 0:
+            self._press_left -= tick
+        if self.pressed or self._press_left > 0:
+            return                       # still pressed: the knob waits
+        target = 1.0 if self.is_selected() else 0.0
+        step = tick / self.SLIDE_MS
+        if self._knob < target:
+            self._knob = min(target, self._knob + step)
+        elif self._knob > target:
+            self._knob = max(target, self._knob - step)
+
+    # ---- drawing ----
+    def draw(self, screen, offset=(0, 0)):
+        if not self.visible:
+            return
+        self._drawn(screen, offset)
+        self._refresh()
+        r = self.get_rect(offset)
+        if self.cget("bg") is not None:
+            pg.draw.rect(screen, self.cget("bg"), r)
+
+        # Without update(tick) the knob jumps straight to its place
+        recently = self._last_update is not None and \
+            pg.time.get_ticks() - self._last_update < 250
+        if not recently:
+            self._knob = 1.0 if self.is_selected() else 0.0
+            self._press_left = 0
+        knob_pos = self._knob
+        pressed = self.state != "disabled" and \
+            (self.pressed or (recently and self._press_left > 0))
+        hovered = (self.active and r.collidepoint(pg.mouse.get_pos())) or self.focused
+
+        # The track: its colour slides from off_color to on_color with the knob
+        track_w, track_h = self._track_size()
+        track = pg.Rect(r.x, r.y + (r.height - track_h) // 2, track_w, track_h)
+        colour = _blend(self.cget("off_color"), self.cget("on_color"), knob_pos)
+        if self.state == "disabled":
+            colour = _blend(colour, (128, 128, 128), 0.6)
+        elif pressed:
+            colour = _darker(colour, 0.15)
+        elif hovered:
+            colour = _lighter(colour, 0.15)
+        pg.draw.rect(screen, colour, track, border_radius=track_h // 2)
+
+        # showtext: ON / OFF written on the empty side of the track
+        if self.showtext:
+            selected = knob_pos >= 0.5
+            words = self._small_font().render(self.ontext if selected else self.offtext,
+                                              True, WHITE)
+            if selected:
+                place = (track.x + (track_w - track_h) // 2 + 2, track.centery)
+            else:
+                place = (track.right - (track_w - track_h) // 2 - 2, track.centery)
+            screen.blit(words, words.get_rect(center=place))
+
+        # The knob: a circle that stretches into a pill while pressed
+        pad = max(2, track_h // 8)
+        size = track_h - pad * 2
+        knob_w = size + (size // 3 if pressed else 0)
+        knob_x = track.x + pad + round((track_w - pad * 2 - knob_w) * knob_pos)
+        knob = pg.Rect(knob_x, track.y + pad, knob_w, size)
+        shadow = _layer(knob.size)               # a soft shadow just under the knob
+        pg.draw.rect(shadow, (0, 0, 0, 50), shadow.get_rect(), border_radius=size // 2)
+        screen.blit(shadow, (knob.x, knob.y + 2))
+        knob_colour = self.cget("knob_color")
+        if self.state == "disabled":
+            knob_colour = _blend(knob_colour, (128, 128, 128), 0.5)
+        elif pressed:
+            knob_colour = _darker(knob_colour, 0.1)
+        pg.draw.rect(screen, knob_colour, knob, border_radius=size // 2)
+
+        # A picture on the knob (image while off, selected_image while on)
+        picture = self.selected_image if knob_pos >= 0.5 and self.selected_image is not None \
+            else self.image
+        if picture is not None:
+            icon = max(4, size - 6)
+            screen.blit(load_image(picture, (icon, icon)),
+                        (knob.centerx - icon // 2, knob.centery - icon // 2))
+
+        if self.text:
+            surface = self._font().render(str(self.text), True, self._text_colour())
+            screen.blit(surface, (track.right + 10, r.centery - surface.get_height() // 2))
+        self._draw_focus(screen, r)
 
 
 # ================================
@@ -7973,6 +8478,14 @@ class Menu:
         context.handle_event(event)        # first in handle_inputs()
         context.draw(screen)               # last in draw_game()
 
+    Menu bar looks (v2.1, optional):
+        menubar = Menu(root, highlight="pill", arrows=True)
+        highlight - "box" (the normal look), "pill" (a soft rounded highlight;
+                    the open item becomes a tab joined to its menu) or
+                    "underline" (a coloured line under the item)
+        arrows    - True: a small arrow after each item, pointing up while open
+        border_radius - round corners on this menu when it opens (e.g. 8)
+
     Shortcuts written in accelerator= (e.g. "Ctrl+N", "Ctrl+Shift+S", "F5")
     really work - set accelerators=False on the top menu to turn that off.
     Other items: add_checkbutton(label=, variable=), add_radiobutton(label=,
@@ -7983,7 +8496,8 @@ class Menu:
 
     def __init__(self, master=None, bar=False, accelerators=True, width=None, fg=None,
                  bg=None, select_fg=None, select_bg=None, font_name=None, font_size=None,
-                 style=None, tearoff=0, font_style=None):
+                 style=None, tearoff=0, font_style=None, highlight=None, arrows=None,
+                 border_radius=None):
         self.master = master
         self.entries = []
         self.is_bar = bar
@@ -7995,8 +8509,12 @@ class Menu:
         self.font_style = font_style
         self.style = style
         self.visible = True
+        self.highlight = highlight          # menu bar look: "box", "pill", "underline"
+        self.arrows = arrows                # True: an arrow after each bar item
+        self.border_radius = border_radius  # round corners when this menu opens
         self._chain = []            # open menus: [{"menu", "rect", "hover"}]
         self._bar_open = None       # index of the open bar item
+        self._opened_by = None      # the Menubutton that opened it (if any)
 
     # ---- options (Style works like other widgets) ----
     def cget(self, option):
@@ -8071,6 +8589,7 @@ class Menu:
     def post(self, x, y):
         """Open this menu at (x, y) on screen - for right-click menus."""
         self.close_all()
+        self._opened_by = None      # a Menubutton sets this after posting
         rect = self._popup_rect((x, y))
         self._chain = [{"menu": self, "rect": rect, "hover": None}]
         Menu._all_open.append(self)
@@ -8138,10 +8657,14 @@ class Menu:
     def _bar_items(self):
         font = self._font()
         x, out = 4, []
+        arrows = self.cget("arrows")
+        gap = 4 if self.cget("highlight") == "pill" else 0    # pills need a little space
         for e in self.entries:
             w = font.size(e.get("label", ""))[0] + 24
+            if arrows and e["kind"] == "cascade":
+                w += 16                      # room for the little arrow
             out.append(pg.Rect(x, 0, w, self.bar_height()))
-            x += w
+            x += w + gap
         return out
 
     # ---- shortcuts ----
@@ -8202,7 +8725,8 @@ class Menu:
             return
         item = info["menu"]._item_rects(info["rect"])[index]
         rect = entry["menu"]._popup_rect((item.right + 2, item.y - 3))
-        self._chain.append({"menu": entry["menu"], "rect": rect, "hover": None})
+        self._chain.append({"menu": entry["menu"], "rect": rect, "hover": None,
+                            "radius": info.get("radius", 0), "soft": info.get("soft", False)})
 
     def _open_bar_item(self, index):
         entry = self.entries[index]
@@ -8212,6 +8736,13 @@ class Menu:
             item = self._bar_items()[index]
             rect = entry["menu"]._popup_rect((item.x, item.bottom))
             self._chain = [{"menu": entry["menu"], "rect": rect, "hover": None}]
+            # The v2.1 looks open the menu with round corners
+            look = self.cget("highlight")
+            if look in ("pill", "underline"):
+                self._chain[0]["radius"] = 10 if look == "pill" else 6
+                self._chain[0]["soft"] = True        # a soft shadow
+                if look == "pill":
+                    self._chain[0]["joined"] = item  # joined to its tab on the bar
             Menu._all_open.append(self)
         elif entry["kind"] == "command":
             self.invoke(index)
@@ -8305,11 +8836,24 @@ class Menu:
     def _draw_popup(self, screen, info):
         menu, rect = info["menu"], info["rect"]
         font = menu._font()
-        shadow = pg.Surface(rect.size, pg.SRCALPHA)
-        shadow.fill((0, 0, 0, 70))
-        screen.blit(shadow, rect.move(4, 4))
-        pg.draw.rect(screen, menu.cget("bg"), rect)
-        pg.draw.rect(screen, menu.cget("border_color"), rect, 1)
+        # Round corners: from the bar's look, or the menu's own border_radius
+        radius = info.get("radius") or menu.border_radius or 0
+        if radius or info.get("soft"):
+            _soft_shadow(screen, rect, radius, (0, 0, 0, 80), 8, 4)
+        else:
+            shadow = pg.Surface(rect.size, pg.SRCALPHA)
+            shadow.fill((0, 0, 0, 70))
+            screen.blit(shadow, rect.move(4, 4))
+        joined = info.get("joined")
+        corner = 0 if joined is not None and joined.x == rect.x else -1   # square where it joins
+        pg.draw.rect(screen, menu.cget("bg"), rect, border_radius=radius,
+                     border_top_left_radius=corner)
+        pg.draw.rect(screen, menu.cget("border_color"), rect, 1, border_radius=radius,
+                     border_top_left_radius=corner)
+        if joined is not None:
+            # Rub out the border where the menu joins its tab on the bar
+            pg.draw.line(screen, menu.cget("bg"), (joined.x + 1, rect.y),
+                         (joined.right - 2, rect.y))
         for i, (entry, r) in enumerate(zip(menu.entries, menu._item_rects(rect))):
             if entry["kind"] == "separator":
                 pg.draw.line(screen, menu.cget("border_color"), (r.x + 4, r.centery),
@@ -8318,7 +8862,8 @@ class Menu:
             disabled = entry["state"] == "disabled"
             colour = menu.cget("disabled_fg") if disabled else menu.cget("fg")
             if i == info["hover"] and not disabled:
-                pg.draw.rect(screen, menu.cget("select_bg"), r)
+                pg.draw.rect(screen, menu.cget("select_bg"), r,
+                             border_radius=max(0, radius - 3))
                 colour = menu.cget("select_fg")
             # Tick or dot
             if entry["kind"] == "check" and entry["variable"].get() == entry["onvalue"]:
@@ -8336,6 +8881,17 @@ class Menu:
                 ax, ay = r.right - 10, r.centery
                 pg.draw.polygon(screen, colour, [(ax - 4, ay - 5), (ax - 4, ay + 5), (ax + 2, ay)])
 
+    def _draw_bar_tab(self, screen, r, entry):
+        """highlight="pill": the open item is a rounded tab, the colour of its menu."""
+        menu = entry.get("menu") or self
+        tab = pg.Rect(r.x, r.y + 4, r.width, r.height - 4 + 2)   # +2 covers the bar's line
+        pg.draw.rect(screen, menu.cget("bg"), tab, border_top_left_radius=10,
+                     border_top_right_radius=10)
+        pg.draw.rect(screen, menu.cget("border_color"), tab.inflate(0, 2).move(0, 1), 1,
+                     border_top_left_radius=10, border_top_right_radius=10)
+        pg.draw.line(screen, menu.cget("bg"), (tab.x + 1, tab.bottom - 1),
+                     (tab.right - 2, tab.bottom - 1), 2)
+
     def draw(self, screen):
         """Draw the bar (if this is a menu bar) and any open menus - draw it LAST."""
         if not self.visible:
@@ -8343,20 +8899,167 @@ class Menu:
         if self.is_bar:
             bar = self._bar_rect()
             font = self._font()
-            pg.draw.rect(screen, self.cget("bg"), bar)
+            look = self.cget("highlight") or "box"
+            bar_bg = self.cget("bg")
+            if look == "pill":
+                bar_bg = _darker(bar_bg, 0.1)    # a little darker, so the open tab shows
+            pg.draw.rect(screen, bar_bg, bar)
             pg.draw.line(screen, self.cget("border_color"), bar.bottomleft, bar.bottomright)
             mouse = pg.mouse.get_pos()
             for i, (entry, r) in enumerate(zip(self.entries, self._bar_items())):
                 colour = self.cget("fg")
-                if i == self._bar_open or (r.collidepoint(mouse) and not self._chain):
+                is_open = i == self._bar_open and bool(self._chain)
+                lit = i == self._bar_open or (r.collidepoint(mouse) and not self._chain)
+                if lit and look == "box":
                     pg.draw.rect(screen, self.cget("select_bg"), r)
                     colour = self.cget("select_fg")
+                elif lit and look == "underline":
+                    pg.draw.rect(screen, self.cget("select_bg"),
+                                 (r.x + 6, r.bottom - 4, r.width - 12, 3), border_radius=2)
+                    colour = self.cget("select_bg")
+                elif is_open and look == "pill":
+                    self._draw_bar_tab(screen, r, entry)
+                elif lit and look == "pill":
+                    pg.draw.rect(screen, _blend(bar_bg, self.cget("select_bg"), 0.3),
+                                 r.inflate(0, -8), border_radius=(r.height - 8) // 2)
                 if entry["state"] == "disabled":
                     colour = self.cget("disabled_fg")
                 text = font.render(entry.get("label", ""), True, colour)
-                screen.blit(text, text.get_rect(center=r.center))
+                if self.cget("arrows") and entry["kind"] == "cascade":
+                    text_rect = text.get_rect(midleft=(r.x + 12, r.centery))
+                    _draw_arrow(screen, colour, (r.right - 16, r.centery), up=is_open)
+                else:
+                    text_rect = text.get_rect(center=r.center)
+                screen.blit(text, text_rect)
         for info in self._chain:
             self._draw_popup(screen, info)
+
+
+# ================================
+# Menubutton Class (v2.1)
+# ================================
+
+class Menubutton(Button):
+    """
+    A button that opens a Menu under it (like tkinter's Menubutton).
+    Put it anywhere - e.g. a "Settings" button in a corner of the game.
+    It is a Button, so every Button look works on it (style=, lift=, ...).
+
+    Parameters (as well as all the Button ones):
+        menu      - the Menu to open
+        direction - where the menu opens: "below" (default), "above",
+                    "left" or "right" (the same names as tkinter)
+        arrow     - True (default) shows a small arrow after the text,
+                    pointing up while the menu is open
+
+    While its menu is open the button stays pushed in, and the menu takes
+    every click first (a click anywhere else just closes it), so clicks never
+    reach the game underneath. Just call handle_event() and draw() as usual -
+    inside a Frame, the Frame does that for you. On its own, draw it after
+    your other widgets so its menu is on top.
+
+    Example:
+        level = StringVar("Normal")
+        levels = Menu()
+        levels.add_radiobutton(label="Easy", variable=level, value="Easy")
+        levels.add_radiobutton(label="Normal", variable=level, value="Normal")
+        levels.add_radiobutton(label="Hard", variable=level, value="Hard")
+        choose = Menubutton(20, 20, text="Difficulty", menu=levels,
+                            style="Modern.Button")
+    """
+
+    def __init__(self, x, y=0, width=None, height=None, text="", menu=None,
+                 direction="below", arrow=True, **options):
+        self.menu = menu
+        self.direction = direction
+        self.arrow = arrow
+        super().__init__(x, y, width, height, text, **options)
+
+    def _refresh(self):
+        super()._refresh()
+        if self.arrow and self._given_size[0] is None:
+            self.width += 22                 # room for the arrow
+
+    @property
+    def is_open(self):
+        """True while its menu is open."""
+        return self.menu is not None and self.menu.is_open \
+            and getattr(self.menu, "_opened_by", None) is self
+
+    def _is_held(self, offset=(0, 0)):
+        return self.is_open or super()._is_held(offset)
+
+    def _text_shift(self):
+        return super()._text_shift() - (11 if self.arrow else 0)
+
+    def _draw_after_text(self, screen, face, fg):
+        if self.arrow:
+            _draw_arrow(screen, fg, (face.right - 18, face.centery), up=self.is_open)
+
+    def open(self, offset=None):
+        """Open the menu (a click does this for you)."""
+        if self.menu is None:
+            return
+        r = self.get_rect(self._last_offset if offset is None else offset)
+        width, height = self.menu._popup_size()
+        if self.direction == "above":
+            place = (r.x, r.y - height - 2)
+        elif self.direction == "left":
+            place = (r.x - width - 2, r.y)
+        elif self.direction == "right":
+            place = (r.right + 2, r.y)
+        else:
+            place = (r.x, r.bottom + 2)
+        self.menu.post(*place)
+        self.menu._opened_by = self
+
+    def close(self):
+        """Close the menu."""
+        if self.is_open:
+            self.menu.close()
+
+    def handle_event(self, event, offset=(0, 0)):
+        if self.is_open:
+            # The open menu gets the event first. Clicking anywhere outside it
+            # (even on this button) closes it, and the click is used up.
+            if event.type == pg.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
+                self.pressed = False
+            used = self.menu.handle_event(event)
+            if not self.menu.is_open:
+                self.pressed = False
+            return used or event.type in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP)
+        if event.type == pg.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
+            self.pressed = False
+        if self.active and _clicked(event, self.get_rect(offset)) \
+                and self._hit(event.pos, offset):
+            self._last_offset = offset
+            self.pressed = True
+            if self.sound is not None:
+                self.sound.play()
+            if self.command:
+                self.command()
+            self.open(offset)
+            return True
+        return False
+
+    def focus_action(self, action):
+        if action == "activate":
+            if self.is_open:
+                self.close()
+            else:
+                self.open()
+            return True
+        return False
+
+    def draw(self, screen, offset=(0, 0)):
+        super().draw(screen, offset)
+        if self.is_open and self.parent is None:
+            self.draw_overlay(screen, offset)    # on its own: draw the menu now
+
+    def draw_overlay(self, screen, offset=(0, 0)):
+        """Draw the open menu on top (Frames call this last)."""
+        if self.visible and self.is_open:
+            self.menu.draw(screen)
 
 
 # ================================
